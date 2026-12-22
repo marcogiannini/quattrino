@@ -2,6 +2,11 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [0.7.1] — 2026-12-22
+
+### Correzioni
+- Il modulo di accesso rispondeva `forbidden` nei browser: con `Referrer-Policy: no-referrer` l'origine arriva come `null`. Ora il controllo usa `Sec-Fetch-Site` e la pagina di accesso usa `same-origin`. Provato con un browser vero (Chromium) sull'emulatore locale.
+
 ## [0.7.0] — 2026-12-22
 
 ### Novità

@@ -213,6 +213,8 @@ ${message ? `<p class="err" role="alert">${escapeHtml(message)}</p>` : ''}
     headers: {
       ...BASE_HEADERS,
       'Content-Type': 'text/html; charset=utf-8',
+      // Con no-referrer il browser invierebbe il modulo con Origin "null".
+      'Referrer-Policy': 'same-origin',
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       ...extra,
     },
@@ -272,7 +274,14 @@ export async function guard(request: Request, cfg: AuthConfig): Promise<Response
   return json({ error: 'login-required' }, 401);
 }
 
+/**
+ * La richiesta viene dal nostro sito? Si usa Sec-Fetch-Site (lo imposta il browser, una pagina non
+ * può falsificarlo); solo se manca si confronta Origin, che i browser mandano come "null" quando la
+ * pagina ha Referrer-Policy: no-referrer.
+ */
 function sameOrigin(request: Request): boolean {
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site) return site === 'same-origin';
   const origin = request.headers.get('Origin');
   return !origin || origin === new URL(request.url).origin;
 }

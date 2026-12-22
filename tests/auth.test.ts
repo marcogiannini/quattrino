@@ -146,6 +146,16 @@ describe('guardia', () => {
     const big = page('/__auth/login', { method: 'POST', headers: { 'Content-Length': '99999', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'a=b' });
     expect((await guard(big, cfg))?.status).toBe(413);
   });
+  it('accetta il modulo di un browser vero (Origin "null", Sec-Fetch-Site same-origin)', async () => {
+    const res = await guard(post(EMAIL, PASSWORD, '6.6.6.6', { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' }), cfg);
+    expect(res?.status).toBe(303);
+    for (const site of ['cross-site', 'same-site']) {
+      expect((await guard(post(EMAIL, PASSWORD, '6.6.6.6', { 'Sec-Fetch-Site': site }), cfg))?.status).toBe(403);
+    }
+    expect((await guard(post(EMAIL, PASSWORD, '6.6.6.6', { Origin: 'null' }), cfg))?.status).toBe(403);
+    const page1 = await guard(page('/', { headers: { Accept: 'text/html' } }), cfg);
+    expect(page1?.headers.get('Referrer-Policy')).toBe('same-origin');
+  });
   it('uscita: cancella il cookie', async () => {
     const res = (await guard(page('/__auth/logout', { method: 'POST' }), cfg))!;
     expect(res.status).toBe(200);
