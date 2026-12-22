@@ -1,7 +1,7 @@
 /* Service worker minimale: l'app resta apribile offline dopo la prima visita.
  * Strategia "rete prima, cache come ripiego" solo per le risorse della propria origine:
  * le chiamate verso Google (altra origine) non vengono mai intercettate né messe in cache. */
-const CACHE = 'quattrino-shell-v1';
+const CACHE = 'quattrino-shell-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -18,6 +18,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Le risposte del server e dell'accesso non vanno mai in cache: offline devono fallire, non sembrare aggiornate.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/__auth/')) return;
   event.respondWith(
     fetch(req)
       .then((res) => {

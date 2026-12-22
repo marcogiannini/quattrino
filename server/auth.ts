@@ -240,6 +240,14 @@ export function authConfigured(cfg: AuthConfig): boolean {
   );
 }
 
+/** Vero solo se l'accesso è configurato del tutto e la richiesta porta una sessione valida. */
+export async function hasSession(request: Request, cfg: AuthConfig): Promise<boolean> {
+  if (!authConfigured(cfg)) return false;
+  const now = (cfg.now ?? (() => Math.floor(Date.now() / 1000)))();
+  const token = readCookie(request, COOKIE_NAME);
+  return Boolean(token) && (await sessionValid(token, cfg, now));
+}
+
 /** Restituisce una risposta se la richiesta va bloccata o gestita qui, altrimenti null (si può proseguire). */
 export async function guard(request: Request, cfg: AuthConfig): Promise<Response | null> {
   if (!authEnabled(cfg)) return null;
@@ -279,7 +287,7 @@ export async function guard(request: Request, cfg: AuthConfig): Promise<Response
  * può falsificarlo); solo se manca si confronta Origin, che i browser mandano come "null" quando la
  * pagina ha Referrer-Policy: no-referrer.
  */
-function sameOrigin(request: Request): boolean {
+export function sameOrigin(request: Request): boolean {
   const site = request.headers.get('Sec-Fetch-Site');
   if (site) return site === 'same-origin';
   const origin = request.headers.get('Origin');

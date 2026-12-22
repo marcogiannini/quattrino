@@ -2,6 +2,16 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [0.8.0] — 2026-12-22
+
+### Novità
+- Con l'accesso al sito attivo, per sincronizzare basta la passphrase: la chiave del server non serve più (resta per i siti senza login). Di conseguenza chi conosce email e password può scaricare o cancellare i file cifrati, ma non leggerli senza passphrase.
+
+### Correzioni
+- La sincronizzazione falliva sempre con il login attivo: l'app non inviava il cookie di accesso al server.
+- Il messaggio sull'accesso Google scaduto non compare più con "Il mio server".
+- Il service worker non conserva più le risposte di `/api` e `/__auth`.
+
 ## [0.7.1] — 2026-12-22
 
 ### Correzioni

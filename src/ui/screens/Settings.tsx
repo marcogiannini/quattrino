@@ -108,6 +108,7 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const connected = sync.status !== 'off';
+  const siteLogin = useSiteLogin();
   const state = ledger.getState();
 
   const connect = async (e: FormEvent) => {
@@ -115,7 +116,7 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
     setBusy(true);
     setError('');
     try {
-      await sync.connect({ provider, clientId, accessKey, passphrase: pass });
+      await sync.connect({ provider, clientId, accessKey, passphrase: pass, siteLogin });
       setPass('');
     } catch (err) {
       setError(errorText(err, ledger));
@@ -139,7 +140,7 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
             <button className="btn primary" disabled={sync.status === 'syncing'} onClick={() => void sync.syncNow()}>{t('sy.now')}</button>
             <button className="btn" onClick={() => void sync.disconnect()}>{t('sy.disconnect')}</button>
           </div>
-          {sync.status === 'needs-auth' && <p className="error">{t('sy.expired')}</p>}
+          {sync.status === 'needs-auth' && sync.provider === 'google' && <p className="error">{t('sy.expired')}</p>}
         </>
       ) : (
         <form onSubmit={connect} noValidate>
@@ -149,7 +150,9 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
               <button key={p} type="button" role="radio" aria-checked={provider === p} aria-pressed={provider === p} onClick={() => setProvider(p)}>{t(`sy.p.${p}`)}</button>
             ))}
           </div>
-          {provider === 'server' ? (
+          {provider === 'server' && siteLogin ? (
+            <p className="muted small">{t('sy.siteLogin')}</p>
+          ) : provider === 'server' ? (
             <label>
               {t('sy.accessKey')}
               <input type="password" value={accessKey} onChange={(e) => setAccessKey(e.target.value)} autoComplete="off" spellCheck={false} />
@@ -255,13 +258,9 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
   );
 }
 
-/** Uscita dall'account del sito (visibile solo se l'hosting ha l'accesso con email e password). */
-function AccountPanel({ ledger }: { ledger: Ledger }) {
-  const t = useT(ledger);
+/** Vero se il sito ha l'accesso con email e password (e quindi la sessione basta per sincronizzare). */
+function useSiteLogin(): boolean {
   const [enabled, setEnabled] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
   useEffect(() => {
     let alive = true;
     fetch('/__auth/status', { cache: 'no-store', credentials: 'same-origin' })
@@ -272,6 +271,15 @@ function AccountPanel({ ledger }: { ledger: Ledger }) {
       alive = false;
     };
   }, []);
+  return enabled;
+}
+
+/** Uscita dall'account del sito (visibile solo se l'hosting ha l'accesso con email e password). */
+function AccountPanel({ ledger }: { ledger: Ledger }) {
+  const t = useT(ledger);
+  const enabled = useSiteLogin();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   if (!enabled) return null;
   const logout = async () => {

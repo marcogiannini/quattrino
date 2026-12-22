@@ -1,6 +1,7 @@
 import { SyncError, type RemoteFile, type RemoteStore } from './remote';
 
 export interface ServerOptions {
+  /** Vuota quando si accede con la sessione del sito (cookie). */
   accessKey: string;
   /** Vuoto = stesso sito (le Pages Functions rispondono su /api). */
   baseUrl?: string;
@@ -23,14 +24,18 @@ export class ServerRemote implements RemoteStore {
       res = await this.f(`${this.base}/api/files${path}`, {
         ...init,
         cache: 'no-store',
-        credentials: 'omit',
-        headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${this.opts.accessKey}` },
+        // Il cookie di accesso al sito deve viaggiare con la richiesta.
+        credentials: 'same-origin',
+        headers: {
+          ...(init.headers as Record<string, string> | undefined),
+          ...(this.opts.accessKey ? { Authorization: `Bearer ${this.opts.accessKey}` } : {}),
+        },
       });
     } catch (e) {
       throw new SyncError('offline', 'Server non raggiungibile.', { cause: e });
     }
     if (res.ok) return res;
-    if (res.status === 401) throw new SyncError('auth', 'Chiave di accesso non valida.');
+    if (res.status === 401) throw new SyncError('auth', this.opts.accessKey ? 'Chiave di accesso non valida.' : 'Accesso al sito scaduto: ricarica la pagina e accedi di nuovo.');
     if (res.status === 413) throw new SyncError('quota', 'Spazio sul server esaurito.');
     if (res.status === 503) throw new SyncError('remote', 'Server non configurato (ACCESS_KEY o database mancanti).');
     throw new SyncError('remote', `Errore del server (${res.status}).`);

@@ -85,3 +85,26 @@ describe('ServerRemote + sincronizzazione', () => {
     await expect(down.list()).rejects.toMatchObject({ kind: 'offline' });
   });
 });
+
+describe('API con la sessione del sito', () => {
+  const same = { 'Sec-Fetch-Site': 'same-origin' };
+  it('con sessione non serve la chiave, ma le modifiche devono venire dal sito', async () => {
+    const env = mk({ accessKey: undefined, session: true });
+    expect((await handleApi(req('/api/files', {}, null), env)).status).toBe(200);
+    const put = (h: Record<string, string>) => handleApi(req('/api/files/a', { method: 'PUT', body: new Uint8Array([1]), headers: h }, null), env);
+    expect((await put(same)).status).toBe(200);
+    expect((await put({ 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+    expect((await put({ Origin: 'https://evil.test' })).status).toBe(403);
+  });
+  it('senza sessione resta obbligatoria la chiave', async () => {
+    expect((await handleApi(req('/api/files', {}, null), mk({ session: false }))).status).toBe(401);
+    expect((await handleApi(req('/api/files', {}, null), mk({ accessKey: undefined, session: false }))).status).toBe(503);
+  });
+  it('il client senza chiave manda il cookie e nessuna intestazione Authorization', async () => {
+    let seen: RequestInit | undefined;
+    const remote = new ServerRemote({ accessKey: '', fetchImpl: (async (_u: unknown, init?: RequestInit) => { seen = init; return new Response('{"files":[]}'); }) as typeof fetch });
+    await remote.list();
+    expect(seen?.credentials).toBe('same-origin');
+    expect((seen?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+});

@@ -151,6 +151,7 @@ const it = {
   'sy.accessKey': 'Chiave di accesso al server (la stessa su tutti i dispositivi)',
   'sy.genKey': 'Genera una chiave',
   'sy.needKey': 'Inserisci la chiave di accesso (almeno 32 caratteri).',
+  'sy.siteLogin': 'Sei già entrato con email e password: basta la passphrase.',
   'sy.connectServer': 'Collega il server',
   'sy.connected': 'Connesso',
   'sy.lastUpdate': 'ultimo aggiornamento {time}',
@@ -480,6 +481,7 @@ const en: Record<Key, string> = {
   'sy.accessKey': 'Server access key (the same on every device)',
   'sy.genKey': 'Generate a key',
   'sy.needKey': 'Enter the access key (at least 32 characters).',
+  'sy.siteLogin': 'You are already signed in with email and password: the passphrase is enough.',
   'sy.connectServer': 'Connect server',
   'sy.intro':
     'Your data is encrypted on this device with your passphrase before being uploaded to your server (or to Google Drive). Whoever runs the server can’t read it. If you lose the passphrase, the data on the server can’t be recovered.',
@@ -756,6 +758,7 @@ const CORE_EN: Record<string, string> = {
   'Accesso a Google scaduto o revocato: riconnettersi.': 'Google sign-in expired or revoked: please reconnect.',
   'Spazio insufficiente su Google Drive.': 'Not enough space on Google Drive.',
   'I dati salvati provengono da una versione più recente dell’app: aggiornare l’app.': 'The saved data comes from a newer version of the app: please update the app.',
+  'Accesso al sito scaduto: ricarica la pagina e accedi di nuovo.': 'Your site sign-in has expired: reload the page and sign in again.',
 };
 
 export function coreMessage(lang: Lang, message: string): string {

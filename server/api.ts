@@ -1,9 +1,12 @@
 /**
  * API del server personale (Cloudflare Pages Functions + D1). Conserva soltanto i file CIFRATI dal
- * client (il server non conosce la passphrase e non può leggerli). Accesso con una chiave segreta:
- *   Authorization: Bearer <ACCESS_KEY>
- * Se ACCESS_KEY manca o è troppo corta il server rifiuta tutto (fail closed).
+ * client (il server non conosce la passphrase e non può leggerli). Si accede in uno di due modi:
+ *   - con la sessione del sito (accesso con email e password, vedi auth.ts);
+ *   - con una chiave segreta, se il login non è attivo: Authorization: Bearer <ACCESS_KEY>
+ * Senza sessione e senza una ACCESS_KEY abbastanza lunga il server rifiuta tutto (fail closed).
  */
+
+import { sameOrigin } from './auth';
 
 export interface FileRow {
   name: string;
@@ -21,6 +24,8 @@ export interface FileTable {
 export interface ApiEnv {
   files: FileTable;
   accessKey: string | undefined;
+  /** La richiesta porta una sessione valida (verificata da chi chiama). */
+  session?: boolean;
 }
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -51,11 +56,15 @@ export async function keyMatches(given: string, expected: string): Promise<boole
 }
 
 export async function handleApi(request: Request, env: ApiEnv): Promise<Response> {
-  if (!env.accessKey || env.accessKey.length < MIN_KEY_LENGTH) return fail(503, 'server-not-configured');
-
-  const auth = request.headers.get('Authorization') ?? '';
-  const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!given || !(await keyMatches(given, env.accessKey))) return fail(401, 'unauthorized');
+  if (env.session) {
+    // Il cookie viaggia da solo: le modifiche si accettano unicamente dal nostro sito.
+    if (request.method !== 'GET' && !sameOrigin(request)) return fail(403, 'forbidden');
+  } else {
+    if (!env.accessKey || env.accessKey.length < MIN_KEY_LENGTH) return fail(503, 'server-not-configured');
+    const auth = request.headers.get('Authorization') ?? '';
+    const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!given || !(await keyMatches(given, env.accessKey))) return fail(401, 'unauthorized');
+  }
 
   const url = new URL(request.url);
   const m = /^\/api\/files(?:\/([^/]*))?\/?$/.exec(url.pathname);

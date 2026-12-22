@@ -40,6 +40,8 @@ export interface ConnectInput {
   clientId: string;
   accessKey: string;
   passphrase: string;
+  /** Si è entrati nel sito con email e password: la chiave del server non serve. */
+  siteLogin?: boolean;
 }
 
 function loadConfig(): Config {
@@ -142,8 +144,8 @@ export function useSync(ledger: Ledger): SyncUi {
       let remote: RemoteStore;
       let auth: GisTokenProvider | null = null;
       if (input.provider === 'server') {
-        const key = input.accessKey.trim();
-        if (key.length < 32) throw new Error(t('sy.needKey'));
+        const key = input.siteLogin ? '' : input.accessKey.trim();
+        if (!input.siteLogin && key.length < 32) throw new Error(t('sy.needKey'));
         remote = new ServerRemote({ accessKey: key });
       } else {
         const id = input.clientId.trim();
@@ -157,7 +159,7 @@ export function useSync(ledger: Ledger): SyncUi {
         enabled: true,
         provider: input.provider,
         clientId: input.provider === 'google' ? input.clientId.trim() : cfg.clientId,
-        accessKey: input.provider === 'server' ? input.accessKey.trim() : cfg.accessKey,
+        accessKey: input.provider === 'server' ? (input.siteLogin ? '' : input.accessKey.trim()) : cfg.accessKey,
       };
       setCfg(next);
       saveConfig(next);
