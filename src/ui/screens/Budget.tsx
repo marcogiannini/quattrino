@@ -3,14 +3,26 @@ import type { Ledger } from '../../core/ledger';
 import { centsToInput, parseAmountToCents } from '../../core/money';
 import { budgetStatuses, type BudgetStatus } from '../../core/stats';
 import type { TFn } from '../../i18n';
-import { MonthNav, categoryName, errorText, money, useT } from '../common';
+import { CategoryIcon, Icon, MonthNav, categoryLabel, categoryName, errorText, money, useT } from '../common';
 
-const COLOR = { ok: 'var(--ok)', warning: 'var(--warn)', over: 'var(--over)' } as const;
+const COLOR = { ok: 'var(--text)', warning: 'var(--accent)', over: 'var(--accent)' } as const;
 
+/** Testo (per le liste a tendina). */
 export function budgetName(ledger: Ledger, categoryId: string | null, t: TFn): string {
-  if (categoryId === null) return `🧾 ${t('bu.total')}`;
+  if (categoryId === null) return t('bu.total');
   const c = ledger.category(categoryId);
-  return `${c?.icon ?? '❔'} ${categoryName(t, c)}`;
+  return c ? categoryLabel(t, c) : categoryName(t, c);
+}
+
+/** Con icona (per l'elenco dei budget). */
+function BudgetLabel({ ledger, categoryId }: { ledger: Ledger; categoryId: string | null }) {
+  const t = useT(ledger);
+  return (
+    <span className="withicon">
+      {categoryId === null ? <Icon name="receipt-euro" size={16} /> : <CategoryIcon category={ledger.category(categoryId)} size={16} />}{' '}
+      {categoryId === null ? t('bu.total') : categoryName(t, ledger.category(categoryId))}
+    </span>
+  );
 }
 
 /** Barra di avanzamento; lo stato è espresso anche a parole, non solo con il colore. */
@@ -19,7 +31,7 @@ export function BudgetBar({ ledger, s }: { ledger: Ledger; s: BudgetStatus }) {
   return (
     <div>
       <div className="row between wrap">
-        <span>{budgetName(ledger, s.budget.categoryId, t)}</span>
+        <BudgetLabel ledger={ledger} categoryId={s.budget.categoryId} />
         <span className={`badge ${s.state}`}>{t(`bu.${s.state}`)}</span>
       </div>
       <div className="track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(s.ratio * 100))} aria-label={t('bu.usedAria', { pct: Math.round(s.ratio * 100) })}>

@@ -1,5 +1,5 @@
 import { monthsBetween } from './dates';
-import type { Budget, Transaction, TxType } from './types';
+import type { Budget, PaymentMethod, Transaction, TxType } from './types';
 
 /** Funzioni pure sulle liste di movimenti ATTIVI (già senza tombstone). */
 
@@ -58,6 +58,31 @@ export function sumByCategory(
       share: grand === 0 ? 0 : e.total / grand,
     }))
     .sort((a, b) => b.totalCents - a.totalCents || a.categoryId.localeCompare(b.categoryId));
+}
+
+export interface PaymentTotal {
+  /** undefined = movimenti senza metodo indicato */
+  payment: PaymentMethod | undefined;
+  totalCents: number;
+  count: number;
+  share: number;
+}
+
+/** Totali per metodo di pagamento (movimenti senza metodo raggruppati insieme), dal più alto. */
+export function sumByPayment(txs: readonly Transaction[], type: TxType, from: string, to: string): PaymentTotal[] {
+  const acc = new Map<PaymentMethod | undefined, { total: number; count: number }>();
+  let grand = 0;
+  for (const t of txs) {
+    if (t.type !== type || !inRange(t, from, to)) continue;
+    const e = acc.get(t.payment) ?? { total: 0, count: 0 };
+    e.total += t.amountCents;
+    e.count += 1;
+    acc.set(t.payment, e);
+    grand += t.amountCents;
+  }
+  return [...acc.entries()]
+    .map(([payment, e]) => ({ payment, totalCents: e.total, count: e.count, share: grand === 0 ? 0 : e.total / grand }))
+    .sort((a, b) => b.totalCents - a.totalCents || String(a.payment).localeCompare(String(b.payment)));
 }
 
 /** Serie mensile entrate/uscite; i mesi senza movimenti compaiono a zero. */

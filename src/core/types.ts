@@ -4,11 +4,16 @@
  * Gli importi sono interi in centesimi: niente numeri in virgola mobile.
  */
 
-export const SCHEMA_VERSION = 2 as const;
+export const SCHEMA_VERSION = 3 as const;
 
 export type Hlc = string;
 export type TxType = 'income' | 'expense';
 export type CategoryKind = TxType | 'both';
+
+/** Come è stato pagato (o incassato) un movimento. Elenco fisso, tradotto dall'interfaccia. */
+export const PAYMENT_METHODS = ['cash', 'debit', 'credit', 'transfer', 'direct-debit', 'wallet', 'other'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const isPaymentMethod = (x: unknown): x is PaymentMethod => (PAYMENT_METHODS as readonly unknown[]).includes(x);
 
 export interface Stamped {
   id: string;
@@ -29,6 +34,8 @@ export interface Transaction extends Stamped {
   createdAt: Hlc;
   /** Se generato da una spesa ricorrente: id della regola. */
   recurringId?: string;
+  /** Metodo di pagamento (facoltativo: i movimenti senza indicazione restano validi). */
+  payment?: PaymentMethod;
 }
 
 export type Frequency = 'weekly' | 'monthly' | 'yearly';
@@ -48,6 +55,7 @@ export interface RecurringRule extends Stamped {
   startDate: string;
   /** Ultima data utile (inclusa), oppure null = senza scadenza. */
   endDate: string | null;
+  payment?: PaymentMethod;
 }
 
 export interface Category extends Stamped {

@@ -154,7 +154,7 @@ Accessibilità: tema chiaro/scuro automatico, grafici con descrizione testuale, 
 
 ## 7. Cosa è verificato e cosa no
 
-**Verificato in questa sessione**: 158 test automatici verdi (inclusi ricorrenze, migrazione dallo schema 1, import CSV, traduzioni); controllo dei tipi; build di produzione; prova in Chromium (telefono e desktop): inserimento, modifica, eliminazione con annulla, budget, categoria personalizzata, statistiche, persistenza dopo ricarica, uso e riapertura offline, nessun errore in console; v0.2.0: creazione di una ricorrenza con anteprima e assenza di doppioni dopo il ricaricamento, importazione di un CSV Windows-1252 con riga errata, secondo import senza duplicati, cambio lingua persistente, lingua iniziale dal browser; app desktop 0.2.0 compilata e avviata su Linux.
+**Verificato in questa sessione**: 163 test automatici verdi (inclusi ricorrenze, migrazione dallo schema 1, import CSV, traduzioni); controllo dei tipi; build di produzione; prova in Chromium (telefono e desktop): inserimento, modifica, eliminazione con annulla, budget, categoria personalizzata, statistiche, persistenza dopo ricarica, uso e riapertura offline, nessun errore in console; v0.2.0: creazione di una ricorrenza con anteprima e assenza di doppioni dopo il ricaricamento, importazione di un CSV Windows-1252 con riga errata, secondo import senza duplicati, cambio lingua persistente, lingua iniziale dal browser; app desktop 0.2.0 compilata e avviata su Linux.
 
 **Non verificato**:
 - Qualsiasi chiamata reale a Google (nessuna credenziale disponibile): l'adattatore Drive è provato solo contro risposte simulate; il flusso di accesso Google non è stato eseguito.

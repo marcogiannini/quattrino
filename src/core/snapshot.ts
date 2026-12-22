@@ -7,7 +7,9 @@ import {
   type Category,
   type CategoryKind,
   type Frequency,
+  isPaymentMethod,
   type Hlc,
+  type PaymentMethod,
   type RecurringRule,
   type Settings,
   type Snapshot,
@@ -68,10 +70,15 @@ const tomb = (r: Record<string, unknown>): { deleted?: true } => {
   return r.deleted === true ? { deleted: true } : bad('Campo "deleted" non valido');
 };
 
+const pay = (r: Record<string, unknown>): { payment?: PaymentMethod } => {
+  if (r.payment === undefined) return {};
+  return isPaymentMethod(r.payment) ? { payment: r.payment } : bad('Metodo di pagamento non valido');
+};
+
 export function parseSnapshot(x: unknown): Snapshot {
   if (!isObj(x)) return bad('Snapshot non valido');
-  // Lo schema 1 (app 0.1.x) è accettato: non ha ricorrenze.
-  if (x.schema !== SCHEMA_VERSION && x.schema !== 1) {
+  // Gli schemi 1 (app 0.1.x, senza ricorrenze) e 2 (0.2/0.3, senza metodi di pagamento) sono accettati.
+  if (x.schema !== SCHEMA_VERSION && x.schema !== 1 && x.schema !== 2) {
     if (typeof x.schema === 'number' && x.schema > SCHEMA_VERSION) {
       throw new SnapshotError('newer-schema', 'I dati provengono da una versione più recente dell’app.');
     }
@@ -92,6 +99,7 @@ export function parseSnapshot(x: unknown): Snapshot {
       createdAt: hlc(r.createdAt, 'createdAt'),
       updatedAt: hlc(r.updatedAt, 'updatedAt'),
       ...(r.recurringId === undefined ? {} : { recurringId: str(r.recurringId, 'recurringId', 100) }),
+      ...pay(r),
       ...tomb(r),
     };
   });
@@ -148,6 +156,7 @@ export function parseSnapshot(x: unknown): Snapshot {
             startDate,
             endDate,
             updatedAt: hlc(r.updatedAt, 'updatedAt'),
+            ...pay(r),
             ...tomb(r),
           };
         });

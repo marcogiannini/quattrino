@@ -6,7 +6,7 @@ import { App } from '../src/ui/App';
 import { SettingsScreen } from '../src/ui/screens/Settings';
 import { newLedger } from './helpers';
 
-const noSync = { status: 'off' as const, message: '', lastAt: null, report: null, clientId: '', wasEnabled: false, connect: async () => {}, syncNow: async () => {}, disconnect: async () => {} };
+const noSync = { status: 'off' as const, message: '', lastAt: null, report: null, clientId: '', provider: 'server' as const, accessKey: '', wasEnabled: false, connect: async () => {}, syncNow: async () => {}, disconnect: async () => {} };
 
 describe('traduzioni', () => {
   it('lingua dal locale e dal browser', () => {

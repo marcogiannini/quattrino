@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { dayLabel, monthRange } from '../../core/dates';
 import type { Ledger } from '../../core/ledger';
-import type { Transaction } from '../../core/types';
-import { CategoryDot, MonthNav, categoryName, money, useT } from '../common';
+import { PAYMENT_METHODS, type PaymentMethod, type Transaction } from '../../core/types';
+import { CategoryDot, Icon, MonthNav, categoryName, money, useT } from '../common';
+import { PAYMENT_ICON, paymentName } from '../pickers';
 
 export function TxRow({ ledger, tx, onClick }: { ledger: Ledger; tx: Transaction; onClick: () => void }) {
   const t = useT(ledger);
@@ -13,8 +14,13 @@ export function TxRow({ ledger, tx, onClick }: { ledger: Ledger; tx: Transaction
     <button className="tx" onClick={onClick} aria-label={t('tx.rowAria', { name: c ? name : t('tx.generic'), kind, amount: money(ledger, tx.amountCents) })}>
       <CategoryDot category={c} />
       <span className="grow">
-        <div className="name">{name}{tx.recurringId && <span className="muted small" title={t('tx.recurringBadge')}> ↻</span>}</div>
-        {tx.note && <div className="note">{tx.note}</div>}
+        <div className="name">{name}{tx.recurringId && <span className="muted small" title={t('tx.recurringBadge')} aria-label={t('tx.recurringBadge')}> <Icon name="refresh-cw" size={13} /></span>}</div>
+        {(tx.note || tx.payment) && (
+          <div className="note">
+            {tx.payment && <span className="pay"><Icon name={PAYMENT_ICON[tx.payment]} size={14} />{paymentName(t, tx.payment)}</span>}
+            {tx.note && <span className="notetext">{tx.note}</span>}
+          </div>
+        )}
       </span>
       <span className={`num ${tx.type === 'income' ? 'inc' : 'exp'}`}>
         <strong>
@@ -41,6 +47,7 @@ export function TransactionsScreen({
   const lc = ledger.settings.locale;
   const [type, setType] = useState<'all' | 'expense' | 'income'>('all');
   const [cat, setCat] = useState('all');
+  const [pay, setPay] = useState<'all' | PaymentMethod | 'none'>('all');
   const [q, setQ] = useState('');
   const all = ledger.transactions();
 
@@ -53,12 +60,14 @@ export function TransactionsScreen({
         x.date <= to &&
         (type === 'all' || x.type === type) &&
         (cat === 'all' || x.categoryId === cat) &&
+        (pay === 'all' || (pay === 'none' ? x.payment === undefined : x.payment === pay)) &&
         (needle === '' || x.note.toLocaleLowerCase(lc).includes(needle) || categoryName(t, ledger.category(x.categoryId)).toLocaleLowerCase(lc).includes(needle)),
     );
     const byDay = new Map<string, Transaction[]>();
     for (const x of rows) byDay.set(x.date, [...(byDay.get(x.date) ?? []), x]);
     return [...byDay.entries()];
-  }, [all, month, type, cat, q, ledger, lc, t]);
+  }, [all, month, type, cat, pay, q, ledger, lc, t]);
+  const count = groups.reduce((n, [, rows]) => n + rows.length, 0);
 
   return (
     <>
@@ -73,6 +82,11 @@ export function TransactionsScreen({
           <option value="expense">{t('common.expenses')}</option>
           <option value="income">{t('common.income')}</option>
         </select>
+        <select aria-label={t('tx.payment')} style={{ width: 'auto' }} value={pay} onChange={(e) => setPay(e.target.value as typeof pay)}>
+          <option value="all">{t('tx.allPay')}</option>
+          {PAYMENT_METHODS.map((p) => <option key={p} value={p}>{paymentName(t, p)}</option>)}
+          <option value="none">{t('sheet.payNone')}</option>
+        </select>
         <select aria-label={t('tx.category')} style={{ width: 'auto' }} value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="all">{t('tx.allCats')}</option>
           {ledger.categories().map((c) => (
@@ -81,13 +95,15 @@ export function TransactionsScreen({
         </select>
       </div>
 
-      {groups.length === 0 && <p className="empty">{t('tx.empty')}</p>}
+      {groups.length === 0 ? <p className="empty">{t('tx.empty')}</p> : <p className="muted small" role="status">{count === 1 ? t('tx.count1') : t('tx.count', { n: count })}</p>}
       {groups.map(([date, rows]) => (
         <section className="daygroup" key={date}>
           <h3>{dayLabel(date, ledger.settings.locale)}</h3>
-          {rows.map((x) => (
-            <TxRow key={x.id} ledger={ledger} tx={x} onClick={() => onEdit(x)} />
-          ))}
+          <div className="txlist">
+            {rows.map((x) => (
+              <TxRow key={x.id} ledger={ledger} tx={x} onClick={() => onEdit(x)} />
+            ))}
+          </div>
         </section>
       ))}
     </>

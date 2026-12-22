@@ -142,10 +142,10 @@ describe('migrazione dallo schema 1 (app 0.1.x)', () => {
     delete state.snapshot.recurring;
     await storage.save(state as never);
     const ledger = await Ledger.open(storage);
-    expect(ledger.getSnapshot().schema).toBe(2);
+    expect(ledger.getSnapshot().schema).toBe(3);
     expect(ledger.transactions()).toHaveLength(1);
     expect(ledger.recurring()).toEqual([]);
-    expect((await storage.load())!.snapshot.schema).toBe(2);
+    expect((await storage.load())!.snapshot.schema).toBe(3);
   });
 
   it('accetta backup/snapshot schema 1 e rifiuta schemi futuri', async () => {
@@ -156,5 +156,7 @@ describe('migrazione dallo schema 1 (app 0.1.x)', () => {
     expect(parseSnapshot(raw).recurring).toEqual({});
     raw.schema = 2;
     expect(() => parseSnapshot(raw)).toThrow(); // schema 2 senza tabella: non valido
+    raw.schema = 3;
+    expect(() => parseSnapshot(raw)).toThrow(); // idem per lo schema 3
   });
 });

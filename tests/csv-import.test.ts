@@ -23,8 +23,8 @@ describe('lettura CSV', () => {
     expect(p.rows).toEqual([['2026-01-01', 'ciao; "mondo"\nriga 2'], ['2026-01-02', 'x']]);
   });
   it('riconosce le colonne in italiano e in inglese', () => {
-    expect(detectColumns(['Data', 'Tipo', 'Categoria', 'Importo', 'Nota'])).toEqual({ date: 0, type: 1, category: 2, amount: 3, note: 4 });
-    expect(detectColumns(['Description', 'Date', 'Amount'])).toEqual({ date: 1, amount: 2, type: null, category: null, note: 0 });
+    expect(detectColumns(['Data', 'Tipo', 'Categoria', 'Importo', 'Nota'])).toEqual({ date: 0, type: 1, category: 2, amount: 3, note: 4, payment: null });
+    expect(detectColumns(['Description', 'Date', 'Amount'])).toEqual({ date: 1, amount: 2, type: null, category: null, note: 0, payment: null });
     expect(detectColumns(['Foo', 'Bar'])).toBeNull();
   });
   it('date: ISO, giorno/mese/anno, mese/giorno/anno; rifiuta date impossibili', () => {

@@ -17,6 +17,8 @@ const noSync = {
   lastAt: null,
   report: null,
   clientId: '',
+  provider: 'server' as const,
+  accessKey: '',
   wasEnabled: false,
   connect: async () => {},
   syncNow: async () => {},
@@ -61,7 +63,7 @@ describe('interfaccia (render di fumo)', () => {
       expect(renderToString(<Overview ledger={ledger} month={month} onMonth={noop} onEdit={noop} onOpenBudget={noop} onOpenTransactions={noop} />)).toContain('Panoramica');
       expect(renderToString(<StatsScreen ledger={ledger} month={month} onMonth={noop} />)).toContain('Per categoria');
       expect(renderToString(<BudgetScreen ledger={ledger} month={month} onMonth={noop} />)).toContain('Imposta un budget mensile');
-      expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} />)).toContain('Sincronizzazione con Google Drive');
+      expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} />)).toContain('Sincronizzazione tra dispositivi');
     }
   });
 

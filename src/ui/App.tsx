@@ -3,9 +3,11 @@ import { monthOf, todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import type { Transaction } from '../core/types';
 import type { Key } from '../i18n';
-import { useT } from './common';
+import { Icon, useT } from './common';
+import type { IconName } from './icons';
 import { BudgetScreen } from './screens/Budget';
 import { Overview } from './screens/Overview';
+import type { SecureStorage } from '../storage/secureStorage';
 import { SettingsScreen } from './screens/Settings';
 import { StatsScreen } from './screens/Stats';
 import { TransactionsScreen } from './screens/Transactions';
@@ -13,12 +15,12 @@ import { TransactionSheet } from './TransactionSheet';
 import { useSync } from './useSync';
 
 type Tab = 'home' | 'tx' | 'stats' | 'budget' | 'settings';
-const TABS: { id: Tab; key: Key; icon: string }[] = [
-  { id: 'home', key: 'nav.home', icon: '🏠' },
-  { id: 'tx', key: 'nav.tx', icon: '🧾' },
-  { id: 'stats', key: 'nav.stats', icon: '📊' },
-  { id: 'budget', key: 'nav.budget', icon: '🎯' },
-  { id: 'settings', key: 'nav.settings', icon: '⚙️' },
+const TABS: { id: Tab; key: Key; icon: IconName }[] = [
+  { id: 'home', key: 'nav.home', icon: 'house' },
+  { id: 'tx', key: 'nav.tx', icon: 'receipt-euro' },
+  { id: 'stats', key: 'nav.stats', icon: 'chart-column' },
+  { id: 'budget', key: 'nav.budget', icon: 'target' },
+  { id: 'settings', key: 'nav.settings', icon: 'settings' },
 ];
 
 /** Crea i movimenti delle ricorrenze scadute: all'avvio, dopo ogni modifica/sincronizzazione e al cambio di giorno. */
@@ -39,11 +41,32 @@ function useRecurring(ledger: Ledger, rev: number): void {
   }, [ledger]);
 }
 
-export function App({ ledger }: { ledger: Ledger }) {
+const AUTO_LOCK_MS = 5 * 60 * 1000;
+/** Con il blocco attivo, se l'app resta in secondo piano per 5 minuti si ricarica: la chiave sparisce dalla memoria. */
+function useAutoLock(ledger: Ledger, secure: SecureStorage | undefined): void {
+  useEffect(() => {
+    if (!secure) return;
+    let hiddenAt: number | null = null;
+    const onChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+      } else if (hiddenAt !== null) {
+        const away = Date.now() - hiddenAt;
+        hiddenAt = null;
+        if (secure.enabled && away >= AUTO_LOCK_MS) void ledger.flush().then(() => window.location.reload());
+      }
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [ledger, secure]);
+}
+
+export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage }) {
   const rev = useSyncExternalStore(ledger.subscribe, () => ledger.revision, () => ledger.revision);
   const t = useT(ledger);
   const sync = useSync(ledger);
   useRecurring(ledger, rev);
+  useAutoLock(ledger, secure);
   const [tab, setTab] = useState<Tab>('home');
   const [month, setMonth] = useState(() => monthOf(todayISO()));
   const [sheet, setSheet] = useState<{ tx?: Transaction } | null>(null);
@@ -59,13 +82,26 @@ export function App({ ledger }: { ledger: Ledger }) {
     document.documentElement.lang = ledger.settings.locale.slice(0, 2);
   }, [ledger.settings.locale]);
 
+  // Scorciatoia da tastiera: "n" apre un nuovo movimento (se non si sta già scrivendo da qualche parte).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || sheet) return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      e.preventDefault();
+      setSheet({});
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheet]);
+
   const edit = (tx: Transaction) => setSheet({ tx });
   const syncLabel =
     sync.status === 'offline' ? t('app.sync.offline') : sync.status === 'syncing' ? t('app.sync.syncing') : sync.status === 'idle' ? t('app.sync.idle') : t('app.sync.check');
 
   return (
     <div className="app">
-      <main>
+      <main data-tab={tab}>
         {ledger.saveError != null && (
           <p className="error" role="alert">
             {t('app.saveError')}
@@ -73,7 +109,7 @@ export function App({ ledger }: { ledger: Ledger }) {
         )}
         {sync.status !== 'off' && (
           <p className="muted small" role="status" style={{ textAlign: 'right', margin: '0 0 6px' }}>
-            ☁ {syncLabel}
+            <Icon name="cloud" size={14} /> {syncLabel}
           </p>
         )}
         {tab === 'home' && (
@@ -82,15 +118,20 @@ export function App({ ledger }: { ledger: Ledger }) {
         {tab === 'tx' && <TransactionsScreen ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} />}
         {tab === 'stats' && <StatsScreen ledger={ledger} month={month} onMonth={setMonth} />}
         {tab === 'budget' && <BudgetScreen ledger={ledger} month={month} onMonth={setMonth} />}
-        {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} />}
+        {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} secure={secure} />}
       </main>
 
-      <button className="fab" aria-label={t('app.add')} onClick={() => setSheet({})}>+</button>
+      <button className="fab" aria-label={t('app.add')} onClick={() => setSheet({})}><Icon name="plus" size={28} strokeWidth={2.5} /></button>
 
       <nav className="nav" aria-label={t('nav.label')}>
+        <div className="brand" aria-hidden="true">Quattrino</div>
+        <button className="navadd" onClick={() => setSheet({})}>
+          <Icon name="plus" size={20} strokeWidth={2.5} />
+          {t('app.add')}
+        </button>
         {TABS.map((x) => (
           <button key={x.id} aria-current={tab === x.id ? 'page' : undefined} onClick={() => setTab(x.id)}>
-            <span aria-hidden="true">{x.icon}</span>
+            <Icon name={x.icon} size={24} />
             {t(x.key)}
           </button>
         ))}

@@ -1,6 +1,6 @@
 import { isValidISODate } from './dates';
 import { MAX_CENTS, parseAmountToCents } from './money';
-import type { Category, Transaction, TxType } from './types';
+import type { Category, PaymentMethod, Transaction, TxType } from './types';
 
 /**
  * Importazione di movimenti da file CSV (anche quelli esportati da Quattrino).
@@ -87,6 +87,7 @@ export interface ColumnMap {
   type: number | null;
   category: number | null;
   note: number | null;
+  payment: number | null;
 }
 
 const norm = (s: string): string =>
@@ -101,6 +102,7 @@ const NAMES: Record<keyof ColumnMap, string[]> = {
   amount: ['importo', 'amount', 'valore', 'value', 'totale', 'total', 'ammontare'],
   type: ['tipo', 'type', 'segno'],
   category: ['categoria', 'category'],
+  payment: ['pagamento', 'metodo', 'metodopagamento', 'payment', 'paymentmethod', 'method'],
   note: ['nota', 'note', 'notes', 'descrizione', 'description', 'causale', 'memo'],
 };
 
@@ -113,7 +115,22 @@ export function detectColumns(header: readonly string[]): ColumnMap | null {
   const date = find('date');
   const amount = find('amount');
   if (date === null || amount === null) return null;
-  return { date, amount, type: find('type'), category: find('category'), note: find('note') };
+  return { date, amount, type: find('type'), category: find('category'), note: find('note'), payment: find('payment') };
+}
+
+const PAYMENT_ALIASES: Record<string, PaymentMethod> = {
+  contanti: 'cash', contante: 'cash', cash: 'cash',
+  bancomat: 'debit', debito: 'debit', cartadidebito: 'debit', debit: 'debit', debitcard: 'debit', pos: 'debit',
+  carta: 'credit', cartadicredito: 'credit', credito: 'credit', credit: 'credit', creditcard: 'credit',
+  bonifico: 'transfer', transfer: 'transfer', banktransfer: 'transfer', wire: 'transfer',
+  addebito: 'direct-debit', addebitodiretto: 'direct-debit', rid: 'direct-debit', sdd: 'direct-debit', directdebit: 'direct-debit', domiciliazione: 'direct-debit',
+  paypal: 'wallet', applepay: 'wallet', googlepay: 'wallet', satispay: 'wallet', wallet: 'wallet', portafoglio: 'wallet', portafogliodigitale: 'wallet', digitalwallet: 'wallet',
+  altro: 'other', other: 'other',
+};
+
+/** Riconosce il metodo di pagamento da un testo libero (italiano o inglese); undefined se non riconosciuto. */
+export function parsePayment(raw: string): PaymentMethod | undefined {
+  return PAYMENT_ALIASES[norm(raw)];
 }
 
 export function parseDate(raw: string, order: DateOrder): string | null {
@@ -177,6 +194,7 @@ export interface ImportItem {
   amountCents: number;
   date: string;
   note: string;
+  payment?: PaymentMethod;
   /** Id di categoria esistente, oppure null se va creata (vedi newCategory). */
   categoryId: string | null;
   /** Nome della categoria da creare quando categoryId è null. */
@@ -280,7 +298,8 @@ export function planImport(
       const k = keyOf({ date, type, amountCents: amt.cents, categoryId: categoryId!, note });
       budget.set(k, budget.get(k)! - 1);
     }
-    items.push({ line, type, amountCents: amt.cents, date, note, categoryId, ...(newCategory ? { newCategory } : {}), duplicate: dup });
+    const payment = parsePayment(cell(cols.payment));
+    items.push({ line, type, amountCents: amt.cents, date, note, ...(payment ? { payment } : {}), categoryId, ...(newCategory ? { newCategory } : {}), duplicate: dup });
   });
 
   const newCategories = [...fresh.entries()].map(([k, kind]) => ({

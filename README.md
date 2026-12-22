@@ -26,7 +26,7 @@ Progetto e motivazioni: [`docs/PROGETTO.md`](docs/PROGETTO.md).
 
 ```bash
 npm install
-npm test          # 158 test automatici
+npm test          # 163 test automatici
 npm run build     # controllo dei tipi + build in dist/
 npm run dev       # sviluppo: http://localhost:5173
 npm run preview   # prova la build (con service worker): http://localhost:4173
@@ -56,6 +56,8 @@ Nei gusci nativi, per Google va collegato il flusso PKCE (`src/core/sync/pkce.ts
 
 ## Metterlo online come web app
 
+Guida passo-passo per l'uso personale (Cloudflare Pages, installazione su telefono, privacy, dati su più dispositivi): [`docs/WEBAPP-PERSONALE.md`](docs/WEBAPP-PERSONALE.md).
+
 L'app è un sito statico: la cartella `dist/` prodotta da `npm run build` si pubblica su qualsiasi hosting statico, anche in una sottocartella (i percorsi sono relativi). I dati restano nel browser di chi la usa (IndexedDB, uno spazio separato per ogni indirizzo).
 
 **Hosting** (Cloudflare Pages, Netlify, Vercel, un tuo server web): comando di build `npm run build`, cartella da pubblicare `dist`. Qualsiasi server che serva file statici su **https** va bene.
@@ -82,7 +84,7 @@ Linux (Debian/Ubuntu): prima `sudo apt-get install -y libwebkit2gtk-4.1-dev buil
 
 **Installer per tutti e tre i sistemi senza averli** (GitHub Actions, `.github/workflows/desktop.yml`):
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.2.1 && git push origin v0.2.1
 ```
 Dopo qualche minuto trovi in *Releases* una **bozza** con gli installer (.msi/.exe, .dmg, .deb/.rpm/.AppImage). Controllali e pubblica la bozza.
 
@@ -117,3 +119,5 @@ Vedi `docs/PROGETTO.md` §3. Test in `tests/`, uno per area (denaro/date/orologi
 - Store Android e iOS: [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md).
 - Su GitHub, a ogni push parte un controllo automatico (`.github/workflows/ci.yml`: test e build).
 - Licenza: non ne è stata scelta nessuna. Senza un file `LICENSE` il codice resta "tutti i diritti riservati" anche se il repository è pubblico: aggiungine uno (per esempio MIT o GPL) se vuoi permettere ad altri di usarlo.
+
+Dati su un tuo server, accessibili da ogni dispositivo: [docs/SERVER-PERSONALE.md](docs/SERVER-PERSONALE.md).

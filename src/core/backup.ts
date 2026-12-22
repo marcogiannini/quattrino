@@ -1,4 +1,4 @@
-import { categoryName, translator, type TFn } from '../i18n';
+import { categoryName, translator, type Key, type TFn } from '../i18n';
 import { centsToInput } from './money';
 import { DEFAULT_KDF_ITERATIONS, PassphraseCipher, CryptoError, isEncryptedBlob, utf8 } from './crypto';
 import { parseSnapshot, SnapshotError } from './snapshot';
@@ -86,6 +86,7 @@ const textCell = (v: string): string => quote(/^[=+\-@\t\r]/.test(v) ? `'${v}` :
 export function transactionsToCsv(txs: readonly Transaction[], categories: readonly Category[], t: TFn = translator('it')): string {
   const names = new Map(categories.map((c) => [c.id, categoryName(t, c)]));
   const rows = [t('csv.header')];
+  const payName = (x: Transaction) => (x.payment ? t(`pay.${x.payment}` as Key) : '');
   for (const x of [...txs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1))) {
     rows.push(
       [
@@ -93,6 +94,7 @@ export function transactionsToCsv(txs: readonly Transaction[], categories: reado
         x.type === 'income' ? t('csv.income') : t('csv.expense'),
         textCell(names.get(x.categoryId) ?? t('csv.removed')),
         centsToInput(x.type === 'income' ? x.amountCents : -x.amountCents),
+        payName(x),
         textCell(x.note),
       ].join(';'),
     );

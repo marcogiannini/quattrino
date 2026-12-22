@@ -108,9 +108,9 @@ describe('Ledger: movimenti', () => {
 describe('Ledger: categorie', () => {
   it('crea categorie personalizzate e impedisce i duplicati', async () => {
     const { ledger } = await newLedger();
-    const c = ledger.addCategory({ name: 'Animali', kind: 'expense', icon: '🐶' });
+    const c = ledger.addCategory({ name: 'Cani', kind: 'expense', icon: '🐶' });
     expect(c.builtin).toBe(false);
-    expect(() => ledger.addCategory({ name: ' animali ', kind: 'expense' })).toThrow(/già una categoria/);
+    expect(() => ledger.addCategory({ name: ' cani ', kind: 'expense' })).toThrow(/già una categoria/);
     expect(() => ledger.addCategory({ name: '', kind: 'expense' })).toThrow(ValidationError);
     expect(() => ledger.addCategory({ name: 'X', kind: 'expense', color: 'red' })).toThrow(ValidationError);
     ledger.addTransaction(expense({ categoryId: c.id }));
@@ -137,7 +137,7 @@ describe('Ledger: categorie', () => {
 
   it('rinomina una categoria', async () => {
     const { ledger } = await newLedger();
-    const c = ledger.addCategory({ name: 'Animali', kind: 'expense' });
+    const c = ledger.addCategory({ name: 'Cani', kind: 'expense' });
     expect(ledger.updateCategory(c.id, { name: 'Pets' }).name).toBe('Pets');
     expect(() => ledger.updateCategory(c.id, { name: 'Casa' })).toThrow(/già una categoria/);
   });

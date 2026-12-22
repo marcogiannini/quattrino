@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   detectColumns,
   MAX_IMPORT_BYTES,
@@ -10,6 +10,7 @@ import {
   type ColumnMap,
 } from '../../core/csvImport';
 import { dateLabel } from '../../core/dates';
+import { isLegacyXls, isXlsx, readXlsx, sheetToParsed, XlsxError } from '../../core/xlsxImport';
 import type { Ledger } from '../../core/ledger';
 import { builtinAliases } from '../../i18n';
 import { categoryName, errorText, money, useT } from '../common';
@@ -26,7 +27,11 @@ function decode(bytes: Uint8Array): string {
 export function ImportPanel({ ledger }: { ledger: Ledger }) {
   const t = useT(ledger);
   const file = useRef<HTMLInputElement>(null);
-  const [parsed, setParsed] = useState<{ csv: ParsedCsv; cols: ColumnMap } | null>(null);
+  type Source = { csv: ParsedCsv; cols: ColumnMap };
+  // Un elemento per ogni foglio Excel (per un CSV ce n'è uno solo, senza nome).
+  const [sheets, setSheets] = useState<{ name: string; data: Source | null }[] | null>(null);
+  const [sheetIdx, setSheetIdx] = useState(0);
+  const parsed = sheets?.[sheetIdx]?.data ?? null;
   const [dateOrder, setDateOrder] = useState<DateOrder>('dmy');
   const [unknown, setUnknown] = useState<UnknownCategoryPolicy>('create');
   const [skipDup, setSkipDup] = useState(true);
@@ -45,19 +50,37 @@ export function ImportPanel({ ledger }: { ledger: Ledger }) {
     [parsed, dateOrder, unknown, ledger.revision],
   );
 
+  // Il lettore Excel è un pezzo a parte: lo si scarica a riposo, così funziona anche senza rete dopo la prima volta.
+  useEffect(() => {
+    const idle = (window as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
+    idle(() => void import('read-excel-file/universal').catch(() => undefined));
+  }, []);
+
   const analyze = async () => {
-    setParsed(null);
+    setSheets(null);
+    setSheetIdx(0);
     const f = file.current?.files?.[0];
     if (!f) return setMsg({ ok: false, text: t('bk.pickFile') });
     if (f.size > MAX_IMPORT_BYTES) return setMsg({ ok: false, text: t('im.tooBig') });
     try {
-      const csv = parseCsv(decode(new Uint8Array(await f.arrayBuffer())));
-      const cols = detectColumns(csv.header);
-      if (!cols) return setMsg({ ok: false, text: t('im.noColumns') });
-      if (csv.rows.length === 0) return setMsg({ ok: false, text: t('im.empty') });
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      let list: { name: string; data: Source | null }[];
+      if (isXlsx(bytes) || isLegacyXls(bytes)) {
+        list = (await readXlsx(bytes)).map((s) => ({ name: s.name, data: sheetToParsed(s.rows) }));
+      } else {
+        const csv = parseCsv(decode(bytes));
+        const cols = detectColumns(csv.header);
+        list = [{ name: '', data: cols ? { csv, cols } : null }];
+      }
+      // Si parte dal primo foglio che contiene una tabella riconoscibile.
+      const first = list.findIndex((x) => x.data !== null);
+      if (first === -1) return setMsg({ ok: false, text: t('im.noColumns') });
+      if (list[first]!.data!.csv.rows.length === 0 && list.length === 1) return setMsg({ ok: false, text: t('im.empty') });
       setMsg(null);
-      setParsed({ csv, cols });
+      setSheetIdx(first);
+      setSheets(list);
     } catch (e) {
+      if (e instanceof XlsxError) return setMsg({ ok: false, text: t(e.code === 'xls-old' ? 'im.xlsOld' : 'im.xlsInvalid') });
       setMsg({ ok: false, text: errorText(e, ledger) });
     }
   };
@@ -70,7 +93,7 @@ export function ImportPanel({ ledger }: { ledger: Ledger }) {
     if (!plan) return;
     try {
       const n = ledger.commitImport(plan, { skipDuplicates: skipDup });
-      setParsed(null);
+      setSheets(null);
       if (file.current) file.current.value = '';
       setMsg({ ok: true, text: n === 0 ? t('im.nothing') : t('im.done', { n }) });
     } catch (e) {
@@ -84,8 +107,17 @@ export function ImportPanel({ ledger }: { ledger: Ledger }) {
       <p className="muted small">{t('im.help')}</p>
       <label>
         {t('im.file')}
-        <input ref={file} type="file" accept=".csv,.txt,text/csv,text/plain" onChange={() => void analyze()} />
+        <input ref={file} type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={() => void analyze()} />
       </label>
+      {sheets && sheets.length > 1 && (
+        <label>
+          {t('im.sheet')}
+          <select value={sheetIdx} onChange={(e) => setSheetIdx(Number(e.target.value))}>
+            {sheets.map((x, i) => <option key={i} value={i}>{x.name || `${t('im.sheet')} ${i + 1}`}</option>)}
+          </select>
+        </label>
+      )}
+      {sheets && !parsed && <p className="error" role="status">{t('im.noColumnsSheet')}</p>}
       {parsed && plan && (
         <>
           <label>

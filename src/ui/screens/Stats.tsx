@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { addMonths, monthLabel } from '../../core/dates';
 import type { Ledger } from '../../core/ledger';
-import { monthlySeries, sumByCategory, totals } from '../../core/stats';
+import { monthlySeries, sumByCategory, sumByPayment, totals } from '../../core/stats';
 import type { TxType } from '../../core/types';
 import { MonthNav, money, useT } from '../common';
-import { CategoryBars, MonthlyChart } from '../charts';
+import { CategoryBars, MonthlyChart, PaymentBars } from '../charts';
 
 type Period = 'month' | 'last3' | 'last6' | 'last12' | 'year';
 
@@ -32,6 +32,7 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
     return {
       tot: totals(txs, range.from, range.to),
       rows: sumByCategory(txs, type, range.from, range.to),
+      pays: sumByPayment(txs, type, range.from, range.to),
       series,
     };
   }, [txs, period, type, month, from, to]);
@@ -61,7 +62,8 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
         <div className="stat"><div className="label">{t('st.diff')}</div><div className="value num">{money(ledger, data.tot.netCents)}</div></div>
       </div>
 
-      <div className="card">
+      <div className="cards">
+      <div className="card wide">
         <h2>{t('st.monthly')}</h2>
         <MonthlyChart ledger={ledger} series={data.series} />
       </div>
@@ -73,6 +75,12 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
           <button aria-pressed={type === 'income'} onClick={() => setType('income')}>{t('common.income')}</button>
         </div>
         <CategoryBars ledger={ledger} rows={data.rows} />
+      </div>
+
+      <div className="card">
+        <h2>{t('st.byPayment')}</h2>
+        <PaymentBars ledger={ledger} rows={data.pays} />
+      </div>
       </div>
     </>
   );

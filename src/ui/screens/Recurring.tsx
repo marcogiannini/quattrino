@@ -1,10 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { dateLabel, todayISO } from '../../core/dates';
+import { DEFAULT_CATEGORIES } from '../../core/defaults';
 import type { Ledger } from '../../core/ledger';
 import { centsToInput, parseAmountToCents } from '../../core/money';
 import { nextOccurrence, occurrenceDates } from '../../core/recurring';
-import type { Frequency, RecurringRule, TxType } from '../../core/types';
+import type { Frequency, PaymentMethod, RecurringRule, TxType } from '../../core/types';
 import { CategoryDot, Sheet, categoryName, errorText, money, useT } from '../common';
+import { CategoryPicker, PaymentPicker, paymentName } from '../pickers';
 import { confirmAction } from '../desktop';
 
 const FREQS: Frequency[] = ['weekly', 'monthly', 'yearly'];
@@ -17,10 +19,13 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
   const [frequency, setFrequency] = useState<Frequency>(rule?.frequency ?? 'monthly');
   const [start, setStart] = useState(rule?.startDate ?? todayISO());
   const [end, setEnd] = useState(rule?.endDate ?? '');
+  const [payment, setPayment] = useState<PaymentMethod | undefined>(rule?.payment);
   const [error, setError] = useState('');
 
   const options = useMemo(() => {
-    const list = ledger.categories({ includeArchived: false }).filter((c) => c.kind === 'both' || c.kind === type);
+    const order = new Map(DEFAULT_CATEGORIES.map((c, i) => [c.id, i]));
+    const rank = (id: string) => order.get(id) ?? DEFAULT_CATEGORIES.length;
+    const list = ledger.categories({ includeArchived: false }).filter((c) => c.kind === 'both' || c.kind === type).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
     const cur = rule && rule.type === type ? ledger.category(rule.categoryId) : undefined;
     return cur && !list.some((c) => c.id === cur.id) ? [cur, ...list] : list;
   }, [ledger, type, rule]);
@@ -38,8 +43,8 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
     const cents = parseAmountToCents(amount);
     if (cents === null) return setError(t('sheet.amountInvalid'));
     try {
-      if (rule) ledger.updateRecurring(rule.id, { amountCents: cents, categoryId: effective, note, endDate: end || null });
-      else ledger.addRecurring({ type, amountCents: cents, categoryId: effective, note, frequency, startDate: start, endDate: end || null });
+      if (rule) ledger.updateRecurring(rule.id, { amountCents: cents, categoryId: effective, note, endDate: end || null, payment });
+      else ledger.addRecurring({ type, amountCents: cents, categoryId: effective, note, frequency, startDate: start, endDate: end || null, payment });
       onClose();
     } catch (err) {
       setError(errorText(err, ledger));
@@ -57,17 +62,8 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
           {t('sheet.amount', { currency: ledger.settings.currency })}
           <input inputMode="decimal" autoFocus placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
-        <label>
-          {t('sheet.category')}
-          <select value={effective} onChange={(e) => setCategoryId(e.target.value)}>
-            {options.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.icon} {categoryName(t, c)}
-                {c.archived ? t('sheet.archived') : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        <CategoryPicker options={options} value={effective} onChange={setCategoryId} t={t} label={t('sheet.category')} />
+        <PaymentPicker value={payment} onChange={setPayment} t={t} />
         <label>
           {t('rc.freq')}
           <select value={frequency} disabled={!!rule} onChange={(e) => setFrequency(e.target.value as Frequency)}>
@@ -140,6 +136,7 @@ export function RecurringPanel({ ledger }: { ledger: Ledger }) {
                   <span className="muted small">
                     {' '}· {t(`rc.f.${r.frequency}`)} · {next ? t('rc.next', { date: dateLabel(next, lc) }) : t('rc.ended')}
                     {r.endDate && next ? ` · ${t('rc.until', { date: dateLabel(r.endDate, lc) })}` : ''}
+                    {r.payment ? ` · ${paymentName(t, r.payment)}` : ''}
                     {r.note ? ` · ${r.note}` : ''}
                   </span>
                 </span>

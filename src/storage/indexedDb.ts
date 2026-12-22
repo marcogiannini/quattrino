@@ -26,19 +26,28 @@ export class IndexedDbStorage implements StorageAdapter {
   }
 
   async load(): Promise<LocalState | null> {
+    return ((await this.loadRaw()) as LocalState | null) ?? null;
+  }
+
+  async save(state: LocalState): Promise<void> {
+    return this.saveRaw(state);
+  }
+
+  /** Il record così com'è (stato in chiaro oppure involucro cifrato): lo interpreta SecureStorage. */
+  async loadRaw(): Promise<unknown> {
     const db = await this.open();
     return new Promise((resolve, reject) => {
       const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY);
-      req.onsuccess = () => resolve((req.result as LocalState | undefined) ?? null);
+      req.onsuccess = () => resolve(req.result ?? null);
       req.onerror = () => reject(req.error);
     });
   }
 
-  async save(state: LocalState): Promise<void> {
+  async saveRaw(value: unknown): Promise<void> {
     const db = await this.open();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(state, KEY);
+      tx.objectStore(STORE).put(value, KEY);
       tx.oncomplete = () => resolve(); // risolve a transazione conclusa = dati durevoli
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error ?? new Error('Salvataggio annullato.'));

@@ -4,7 +4,8 @@ import type { Ledger } from '../core/ledger';
 import { SyncEngine, type SyncReport } from '../core/sync/engine';
 import { GisTokenProvider } from '../core/sync/googleAuth';
 import { GoogleDriveRemote } from '../core/sync/googleDrive';
-import { SyncError } from '../core/sync/remote';
+import { SyncError, type RemoteStore } from '../core/sync/remote';
+import { ServerRemote } from '../core/sync/serverRemote';
 import { errorText, useT } from './common';
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'offline' | 'needs-auth' | 'error';
@@ -16,17 +17,29 @@ export interface SyncUi {
   report: SyncReport | null;
   /** Client ID salvato (solo l'ID, mai token o passphrase). */
   clientId: string;
+  provider: SyncProvider;
+  accessKey: string;
   /** In passato l'utente ha attivato la sync su questo dispositivo, ma la sessione va ripresa. */
   wasEnabled: boolean;
-  connect(clientId: string, passphrase: string): Promise<void>;
+  connect(input: ConnectInput): Promise<void>;
   syncNow(): Promise<void>;
   disconnect(): Promise<void>;
 }
 
 const KEY = 'quattrino.sync.v1';
+export type SyncProvider = 'server' | 'google';
 interface Config {
   enabled: boolean;
+  provider: SyncProvider;
   clientId: string;
+  /** Chiave di accesso al server personale: dà accesso solo a dati già cifrati (la passphrase non viene mai salvata). */
+  accessKey: string;
+}
+export interface ConnectInput {
+  provider: SyncProvider;
+  clientId: string;
+  accessKey: string;
+  passphrase: string;
 }
 
 function loadConfig(): Config {
@@ -34,12 +47,19 @@ function loadConfig(): Config {
     const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY);
     if (raw) {
       const o = JSON.parse(raw) as Partial<Config>;
-      if (typeof o.clientId === 'string') return { enabled: o.enabled === true, clientId: o.clientId };
+      if (typeof o.clientId === 'string') {
+        return {
+          enabled: o.enabled === true,
+          provider: o.provider === 'google' ? 'google' : 'server',
+          clientId: o.clientId,
+          accessKey: typeof o.accessKey === 'string' ? o.accessKey : '',
+        };
+      }
     }
   } catch {
     /* archiviazione non disponibile: si riparte da zero */
   }
-  return { enabled: false, clientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '' };
+  return { enabled: false, provider: 'server', accessKey: '', clientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '' };
 }
 
 function saveConfig(c: Config): void {
@@ -62,7 +82,7 @@ export function useSync(ledger: Ledger): SyncUi {
   const t = useCallback<typeof tNow>((k, p) => tRef.current(k, p), []);
   const rev = useSyncExternalStore(ledger.subscribe, () => ledger.revision, () => ledger.revision);
   const [cfg, setCfg] = useState(loadConfig);
-  const session = useRef<{ engine: SyncEngine; auth: GisTokenProvider } | null>(null);
+  const session = useRef<{ engine: SyncEngine; auth: GisTokenProvider | null } | null>(null);
   const [st, setSt] = useState<Pick<SyncUi, 'status' | 'message' | 'lastAt' | 'report'>>({
     status: 'off',
     message: '',
@@ -117,31 +137,44 @@ export function useSync(ledger: Ledger): SyncUi {
   }, [run]);
 
   const connect = useCallback(
-    async (clientId: string, passphrase: string) => {
-      const id = clientId.trim();
-      if (!id) throw new Error(t('sy.needClientId'));
-      if (passphrase.length < 8) throw new Error(t('sy.passShort'));
-      const auth = new GisTokenProvider(id);
-      await auth.connect();
-      const remote = new GoogleDriveRemote({ getToken: auth.getToken });
-      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(passphrase)), auth };
-      const next = { enabled: true, clientId: id };
+    async (input: ConnectInput) => {
+      if (input.passphrase.length < 8) throw new Error(t('sy.passShort'));
+      let remote: RemoteStore;
+      let auth: GisTokenProvider | null = null;
+      if (input.provider === 'server') {
+        const key = input.accessKey.trim();
+        if (key.length < 32) throw new Error(t('sy.needKey'));
+        remote = new ServerRemote({ accessKey: key });
+      } else {
+        const id = input.clientId.trim();
+        if (!id) throw new Error(t('sy.needClientId'));
+        auth = new GisTokenProvider(id);
+        await auth.connect();
+        remote = new GoogleDriveRemote({ getToken: auth.getToken });
+      }
+      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(input.passphrase)), auth };
+      const next: Config = {
+        enabled: true,
+        provider: input.provider,
+        clientId: input.provider === 'google' ? input.clientId.trim() : cfg.clientId,
+        accessKey: input.provider === 'server' ? input.accessKey.trim() : cfg.accessKey,
+      };
       setCfg(next);
       saveConfig(next);
       await run();
     },
-    [ledger, run, t],
+    [ledger, run, t, cfg],
   );
 
   const disconnect = useCallback(async () => {
     const s = session.current;
     session.current = null;
-    await s?.auth.disconnect();
+    await s?.auth?.disconnect();
     const next = { ...cfg, enabled: false };
     setCfg(next);
     saveConfig(next);
     setSt({ status: 'off', message: '', lastAt: null, report: null });
   }, [cfg]);
 
-  return { ...st, clientId: cfg.clientId, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect };
+  return { ...st, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect };
 }

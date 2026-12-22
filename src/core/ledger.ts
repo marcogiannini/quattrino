@@ -1,4 +1,4 @@
-import { CATEGORY_COLORS, seedSnapshot } from './defaults';
+import { CATEGORY_COLORS, seedSnapshot, withDefaultCategories } from './defaults';
 import type { ImportPlan } from './csvImport';
 import { checkRuleDates, generatedHlc, occurrenceDates, occurrenceId } from './recurring';
 import { isValidISODate } from './dates';
@@ -25,6 +25,8 @@ import {
   type TableName,
   type Transaction,
   type TxType,
+  type PaymentMethod,
+  isPaymentMethod,
 } from './types';
 
 const MAX_CONFLICT_LOG = 50;
@@ -36,6 +38,7 @@ export interface NewTransaction {
   categoryId: string;
   date: string;
   note?: string;
+  payment?: PaymentMethod;
 }
 export interface NewRecurring {
   type: TxType;
@@ -45,10 +48,11 @@ export interface NewRecurring {
   frequency: Frequency;
   startDate: string;
   endDate?: string | null;
+  payment?: PaymentMethod;
 }
-export type RecurringPatch = Partial<Pick<RecurringRule, 'amountCents' | 'categoryId' | 'note' | 'endDate'>>;
+export type RecurringPatch = Partial<Pick<RecurringRule, 'amountCents' | 'categoryId' | 'note' | 'endDate' | 'payment'>>;
 
-export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amountCents' | 'categoryId' | 'date' | 'note'>>;
+export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amountCents' | 'categoryId' | 'date' | 'note' | 'payment'>>;
 
 const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -80,8 +84,16 @@ export class Ledger {
         throw new Error('I dati salvati provengono da una versione più recente dell’app: aggiornare l’app.');
       }
       if (v < SCHEMA_VERSION) {
-        // Migrazione 1 -> 2: nuova tabella delle ricorrenze (vuota). Nessun dato esistente cambia.
-        state = { ...state, snapshot: { ...state.snapshot, schema: SCHEMA_VERSION, recurring: {} } };
+        // 1 -> 2: tabella delle ricorrenze (vuota). 2 -> 3: metodi di pagamento (campo facoltativo)
+        // e nuove categorie predefinite. Nessun dato esistente cambia.
+        const old = state.snapshot as unknown as Snapshot;
+        state = { ...state, snapshot: { ...old, schema: SCHEMA_VERSION, recurring: v < 2 ? {} : old.recurring } };
+        migrated = true;
+      }
+      // Idempotente: aggiunge le categorie predefinite che mancano (anche dopo un ripristino da backup vecchio).
+      const cats = withDefaultCategories(state.snapshot.categories);
+      if (cats !== state.snapshot.categories) {
+        state = { ...state, snapshot: { ...state.snapshot, categories: cats }, dirty: state.dirty };
         migrated = true;
       }
     }
@@ -174,6 +186,7 @@ export class Ledger {
       note: this.cleanNote(input.note),
       createdAt: now,
       updatedAt: now,
+      ...this.cleanPayment(input.payment),
     };
     return this.put('transactions', rec);
   }
@@ -182,14 +195,17 @@ export class Ledger {
     const old = this.activeTx(id);
     const next = { ...old, ...patch };
     this.checkTx(next, old);
+    const { payment: _drop, ...rest } = old;
+    void _drop;
     return this.put('transactions', {
-      ...old,
+      ...rest,
       type: next.type,
       amountCents: next.amountCents,
       categoryId: next.categoryId,
       date: next.date,
       note: this.cleanNote(next.note),
       updatedAt: this.clock.tick(),
+      ...this.cleanPayment(next.payment),
     });
   }
 
@@ -284,6 +300,7 @@ export class Ledger {
       startDate: input.startDate,
       endDate,
       updatedAt: this.clock.tick(),
+      ...this.cleanPayment(input.payment),
     };
     this.put('recurring', rule);
     return rule;
@@ -294,13 +311,16 @@ export class Ledger {
     if (!old || old.deleted) throw new ValidationError('not-found', 'Ricorrenza non trovata.');
     const next = { ...old, ...patch };
     this.checkRule(next, next.endDate, old);
+    const { payment: _drop, ...rest } = old;
+    void _drop;
     return this.put('recurring', {
-      ...old,
+      ...rest,
       amountCents: next.amountCents,
       categoryId: next.categoryId,
       note: this.cleanNote(next.note),
       endDate: next.endDate,
       updatedAt: this.clock.tick(),
+      ...this.cleanPayment(next.payment),
     });
   }
 
@@ -336,6 +356,7 @@ export class Ledger {
           createdAt: stamp,
           updatedAt: stamp,
           recurringId: rule.id,
+          ...(rule.payment ? { payment: rule.payment } : {}),
         };
         count += 1;
       }
@@ -363,7 +384,7 @@ export class Ledger {
       if (opts.skipDuplicates && it.duplicate) continue;
       const categoryId = it.categoryId ?? created.get(`${it.type}|${(it.newCategory ?? '').toLowerCase()}`);
       if (!categoryId) continue;
-      inputs.push({ type: it.type, amountCents: it.amountCents, categoryId, date: it.date, note: it.note });
+      inputs.push({ type: it.type, amountCents: it.amountCents, categoryId, date: it.date, note: it.note, payment: it.payment });
     }
     return this.addTransactions(inputs);
   }
@@ -384,6 +405,7 @@ export class Ledger {
         note: this.cleanNote(input.note),
         createdAt: now,
         updatedAt: now,
+        ...this.cleanPayment(input.payment),
       };
     }
     if (inputs.length === 0) return 0;
@@ -447,8 +469,10 @@ export class Ledger {
    * scelta si propaga agli altri dispositivi (tutti i record sono ri-datati adesso, quelli
    * non presenti nello snapshot vengono cancellati).
    */
-  replaceAll(incoming: Snapshot): void {
+  replaceAll(incomingRaw: Snapshot): void {
     const cur = this.state.snapshot;
+    // Un backup di una versione precedente non contiene le categorie predefinite più recenti: non vanno cancellate.
+    const incoming: Snapshot = { ...incomingRaw, categories: withDefaultCategories(incomingRaw.categories) };
     const restamp = <T extends AnyRecord>(from: Record<string, T>, to: Record<string, T>): Record<string, T> => {
       const out: Record<string, T> = {};
       for (const [id, r] of Object.entries(to)) out[id] = { ...r, updatedAt: this.clock.tick() };
@@ -502,6 +526,12 @@ export class Ledger {
     const n = (note ?? '').trim();
     if (n.length > 200) throw new ValidationError('note', 'La nota può contenere al massimo 200 caratteri.');
     return n;
+  }
+
+  private cleanPayment(p: unknown): { payment?: PaymentMethod } {
+    if (p === undefined || p === null) return {};
+    if (!isPaymentMethod(p)) throw new ValidationError('payment', 'Metodo di pagamento non valido.');
+    return { payment: p };
   }
 
   private checkTx(t: { type: TxType; amountCents: number; categoryId: string; date: string }, existing?: Transaction): void {

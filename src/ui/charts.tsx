@@ -1,7 +1,8 @@
 import { monthLabel } from '../core/dates';
 import type { Ledger } from '../core/ledger';
-import type { CategoryTotal, MonthPoint } from '../core/stats';
-import { categoryName, money, useT } from './common';
+import type { CategoryTotal, MonthPoint, PaymentTotal } from '../core/stats';
+import { CategoryIcon, Icon, categoryName, money, useT } from './common';
+import { PAYMENT_ICON, paymentName } from './pickers';
 
 /** Ripartizione per categoria: barre orizzontali in HTML (leggibili da screen reader, con valori in chiaro). */
 export function CategoryBars({ ledger, rows }: { ledger: Ledger; rows: CategoryTotal[] }) {
@@ -15,10 +16,10 @@ export function CategoryBars({ ledger, rows }: { ledger: Ledger; rows: CategoryT
           <li key={r.categoryId}>
             <div className="head">
               <span>
-                {c?.icon ?? '❔'} {categoryName(t, c)}
+                <CategoryIcon category={c} size={16} /> {categoryName(t, c)}
               </span>
               <span className="num">
-                <strong>{money(ledger, r.totalCents)}</strong> <span className="muted">· {Math.round(r.share * 100)}%</span>
+                <strong>{money(ledger, r.totalCents)}</strong> <span className="muted">{Math.round(r.share * 100)}%</span>
               </span>
             </div>
             <div className="track" aria-hidden="true">
@@ -27,6 +28,31 @@ export function CategoryBars({ ledger, rows }: { ledger: Ledger; rows: CategoryT
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/** Ripartizione per metodo di pagamento. */
+export function PaymentBars({ ledger, rows }: { ledger: Ledger; rows: PaymentTotal[] }) {
+  const t = useT(ledger);
+  if (rows.length === 0) return <p className="empty">{t('st.none')}</p>;
+  return (
+    <ul className="bars">
+      {rows.map((r) => (
+        <li key={r.payment ?? 'none'}>
+          <div className="head">
+            <span className="withicon">
+              <Icon name={r.payment ? PAYMENT_ICON[r.payment] : 'ellipsis'} size={16} /> {r.payment ? paymentName(t, r.payment) : t('st.noPayment')}
+            </span>
+            <span className="num">
+              <strong>{money(ledger, r.totalCents)}</strong> <span className="muted">{Math.round(r.share * 100)}%</span>
+            </span>
+          </div>
+          <div className="track" aria-hidden="true">
+            <div className="fill pay-fill" style={{ width: `${Math.max(2, r.share * 100)}%` }} />
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }

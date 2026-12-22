@@ -3,11 +3,16 @@ import { BackupError, exportBackup, readBackup, transactionsToCsv } from '../../
 import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
 import { LANGUAGES, langOf } from '../../i18n';
-import { categoryName, errorText, useT } from '../common';
+import { CategoryIcon, categoryName, errorText, useT } from '../common';
 import { ImportPanel } from './ImportPanel';
 import { RecurringPanel } from './Recurring';
 import { confirmAction, isDesktopApp, saveFile } from '../desktop';
-import type { SyncUi } from '../useSync';
+import type { SyncProvider, SyncUi } from '../useSync';
+import { getTheme, setTheme, type Theme } from '../theme';
+import type { SecureStorage } from '../../storage/secureStorage';
+
+/** 48 caratteri esadecimali casuali (192 bit): la chiave di accesso al server. */
+const generateKey = (): string => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 const stamp = (): string => new Date().toISOString().slice(0, 10);
 
@@ -42,26 +47,30 @@ function Categories({ ledger }: { ledger: Ledger }) {
 
   return (
     <div className="card">
-      <h2>{t('se.categories')}</h2>
+      <details className="fold">
+      <summary><h2>{t('se.categories')} ({ledger.categories().length})</h2></summary>
       <ul className="list">
         {ledger.categories().map((c) => (
           <li key={c.id} style={{ opacity: c.archived ? 0.55 : 1 }}>
-            <span aria-hidden="true">{c.icon}</span>
+            <span className="dot" aria-hidden="true"><CategoryIcon category={c} size={18} /></span>
             {editing?.id === c.id ? (
               <>
                 <input aria-label={t('se.newName')} value={editing.name} onChange={(e) => setEditing({ id: c.id, name: e.target.value })} />
-                <button className="btn primary" onClick={rename}>OK</button>
+                <button className="btn sm primary" onClick={rename}>OK</button>
               </>
             ) : (
               <>
                 <span className="grow">{categoryName(t, c)} <span className="muted small">· {t(`se.kind.${c.kind}`)}{c.archived ? ` · ${t('se.archivedTag')}` : ''}</span></span>
-                <button className="btn" onClick={() => setEditing({ id: c.id, name: c.name })}>{t('se.rename')}</button>
-                <button className="btn" onClick={() => ledger.setCategoryArchived(c.id, !c.archived)}>{c.archived ? t('se.restore') : t('se.archive')}</button>
+                <span className="actions">
+                  <button className="btn sm" onClick={() => setEditing({ id: c.id, name: c.name })}>{t('se.rename')}</button>
+                  <button className="btn sm" onClick={() => ledger.setCategoryArchived(c.id, !c.archived)}>{c.archived ? t('se.restore') : t('se.archive')}</button>
+                </span>
               </>
             )}
           </li>
         ))}
       </ul>
+      </details>
       <form onSubmit={add} style={{ marginTop: 12 }} noValidate>
         <h3>{t('se.newCategory')}</h3>
         <div className="row wrap">
@@ -93,6 +102,8 @@ function DesktopSyncNotice({ ledger }: { ledger: Ledger }) {
 function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
   const t = useT(ledger);
   const [clientId, setClientId] = useState(sync.clientId);
+  const [provider, setProvider] = useState<SyncProvider>(sync.provider);
+  const [accessKey, setAccessKey] = useState(sync.accessKey);
   const [pass, setPass] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,7 +115,7 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
     setBusy(true);
     setError('');
     try {
-      await sync.connect(clientId, pass);
+      await sync.connect({ provider, clientId, accessKey, passphrase: pass });
       setPass('');
     } catch (err) {
       setError(errorText(err, ledger));
@@ -133,16 +144,29 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
       ) : (
         <form onSubmit={connect} noValidate>
           {sync.wasEnabled && <p className="muted small">{t('sy.resume')}</p>}
-          <label>
-            {t('sy.clientId')}
-            <input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="xxxx.apps.googleusercontent.com" autoComplete="off" spellCheck={false} />
-          </label>
+          <div className="seg" role="radiogroup" aria-label={t('sy.provider')}>
+            {(['server', 'google'] as const).map((p) => (
+              <button key={p} type="button" role="radio" aria-checked={provider === p} aria-pressed={provider === p} onClick={() => setProvider(p)}>{t(`sy.p.${p}`)}</button>
+            ))}
+          </div>
+          {provider === 'server' ? (
+            <label>
+              {t('sy.accessKey')}
+              <input type="password" value={accessKey} onChange={(e) => setAccessKey(e.target.value)} autoComplete="off" spellCheck={false} />
+              <button className="btn sm" type="button" onClick={() => setAccessKey(generateKey())}>{t('sy.genKey')}</button>
+            </label>
+          ) : (
+            <label>
+              {t('sy.clientId')}
+              <input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="xxxx.apps.googleusercontent.com" autoComplete="off" spellCheck={false} />
+            </label>
+          )}
           <label>
             {t('sy.passphrase')}
             <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" />
           </label>
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn primary" type="submit" disabled={busy}>{busy ? t('sy.connecting') : t('sy.connect')}</button>
+          <button className="btn primary" type="submit" disabled={busy}>{busy ? t('sy.connecting') : provider === 'server' ? t('sy.connectServer') : t('sy.connect')}</button>
         </form>
       )}
       {state.conflictLog.length > 0 && (
@@ -231,7 +255,78 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
   );
 }
 
-export function SettingsScreen({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
+export const MIN_LOCK_PASS = 10;
+
+function SecurityPanel({ ledger, secure }: { ledger: Ledger; secure: SecureStorage }) {
+  const t = useT(ledger);
+  const [on, setOn] = useState(secure.enabled);
+  const [p1, setP1] = useState('');
+  const [p2, setP2] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const apply = async (e: FormEvent) => {
+    e.preventDefault();
+    if (p1.length < MIN_LOCK_PASS) return setMsg({ ok: false, text: t('sec.short') });
+    if (p1 !== p2) return setMsg({ ok: false, text: t('sec.mismatch') });
+    setBusy(true);
+    try {
+      await ledger.flush();
+      await secure.enable(p1, ledger.getState());
+      setMsg({ ok: true, text: on ? t('sec.changed') : t('sec.done') });
+      setOn(true);
+      setP1('');
+      setP2('');
+    } catch {
+      setMsg({ ok: false, text: t('sec.fail') });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!(await confirmAction(t('sec.disable') + '?'))) return;
+    setBusy(true);
+    try {
+      await ledger.flush();
+      await secure.disable(ledger.getState());
+      setOn(false);
+      setMsg({ ok: true, text: t('sec.removed') });
+    } catch {
+      setMsg({ ok: false, text: t('sec.fail') });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lockNow = () => void ledger.flush().then(() => window.location.reload());
+
+  return (
+    <div className="card">
+      <h2>{t('sec.title')}</h2>
+      <p className="muted small">{t('sec.intro')}</p>
+      <p role="status"><strong>{on ? t('sec.stateOn') : t('sec.stateOff')}</strong></p>
+      <form onSubmit={apply} noValidate>
+        <label>
+          {t('sec.pass')}
+          <input type="password" value={p1} onChange={(e) => setP1(e.target.value)} autoComplete="new-password" />
+        </label>
+        <label>
+          {t('sec.pass2')}
+          <input type="password" value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" />
+        </label>
+        <p className="muted small">{t('sec.warn')}</p>
+        {msg && <p className={msg.ok ? 'ok' : 'error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
+        <div className="row wrap">
+          <button className="btn primary" type="submit" disabled={busy}>{on ? t('sec.change') : t('sec.enable')}</button>
+          {on && <button className="btn" type="button" disabled={busy} onClick={lockNow}>{t('sec.lockNow')}</button>}
+          {on && <button className="btn danger" type="button" disabled={busy} onClick={() => void remove()}>{t('sec.disable')}</button>}
+        </div>
+      </form>
+      {on && <p className="muted small">{t('sec.auto')}</p>}
+    </div>
+  );
+}
+
+export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync: SyncUi; secure?: SecureStorage }) {
   const t = useT(ledger);
   const [error, setError] = useState('');
   const update = (patch: { currency?: string; locale?: string }) => {
@@ -242,6 +337,7 @@ export function SettingsScreen({ ledger, sync }: { ledger: Ledger; sync: SyncUi 
       setError(errorText(err, ledger));
     }
   };
+  const [theme, setThemeState] = useState<Theme>(getTheme);
   return (
     <>
       <h1>{t('se.title')}</h1>
@@ -253,6 +349,12 @@ export function SettingsScreen({ ledger, sync }: { ledger: Ledger; sync: SyncUi 
             {LANGUAGES.map((l) => <option key={l.lang} value={l.lang}>{l.label}</option>)}
           </select>
         </label>
+        <h2 style={{ marginTop: 14 }}>{t('set.theme')}</h2>
+        <div className="seg" role="radiogroup" aria-label={t('set.theme')}>
+          {(['dark', 'light', 'auto'] as const).map((th) => (
+            <button key={th} type="button" role="radio" aria-checked={theme === th} aria-pressed={theme === th} onClick={() => { setThemeState(th); setTheme(th); }}>{t(`theme.${th}`)}</button>
+          ))}
+        </div>
         <h2 style={{ marginTop: 14 }}>{t('se.currency')}</h2>
         <label>
           {t('se.currencyHelp')}
@@ -262,6 +364,7 @@ export function SettingsScreen({ ledger, sync }: { ledger: Ledger; sync: SyncUi 
         </label>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
+      {secure && <SecurityPanel ledger={ledger} secure={secure} />}
       <RecurringPanel ledger={ledger} />
       <Categories ledger={ledger} />
       {isDesktopApp() ? <DesktopSyncNotice ledger={ledger} /> : <SyncPanel ledger={ledger} sync={sync} />}

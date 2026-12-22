@@ -2,6 +2,92 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [0.6.0] — 2026-11-30
+
+### Novità
+- **Dati sul tuo server**: nuova sincronizzazione "Il mio server" (Cloudflare Pages Functions + D1, piano gratuito) per avere gli stessi dati su ogni telefono e computer. Il server riceve solo file cifrati con la tua passphrase (AES-256-GCM) ed è protetto da una chiave di accesso; senza chiave configurata rifiuta tutto. Guida: `docs/SERVER-PERSONALE.md`. Google Drive resta disponibile come alternativa.
+- **Blocco dei dati sul dispositivo** (facoltativo): con passphrase i dati nel browser non sono più in chiaro ma cifrati; schermata di sblocco con rallentamento dopo i tentativi errati, "Blocca ora" e blocco automatico dopo 5 minuti in secondo piano.
+- **Intestazioni di sicurezza e CSP** per la versione web (`public/_headers`): niente script o risorse da altri siti oltre a Google (solo per la sincronizzazione Drive), nessun incorniciamento, nessun referrer, permessi del dispositivo disattivati.
+
+### Sicurezza
+- Importazione .xlsx: l'archivio viene controllato prima di decomprimerlo (massimo 500 file, 50 MB per file e 100 MB in totale dichiarati) contro le "zip bomb".
+- Dipendenze: aggiornato vitest alla 5.1.2; `npm audit` non segnala più vulnerabilità (prima 3, solo strumenti di sviluppo). La CI ora fallisce su vulnerabilità di livello alto.
+- CI con permessi minimi di sola lettura; credenziali Git non conservate nei job; Dependabot settimanale per npm, Cargo e GitHub Actions. App desktop: CSP più restrittiva (`object-src`, `base-uri`, `form-action`).
+
+### Limiti noti
+- Il blocco locale protegge i dati salvati dal browser, non una persona che usa l'app già sbloccata né un dispositivo con malware; passphrase persa = dati locali persi (resta il backup). Le copie in chiaro scritte prima di attivare il blocco possono restare per un po' nei file temporanei del browser.
+- Le azioni di GitHub non sono ancora fissate a un hash di commit (non ho potuto leggerli da qui); Dependabot le aggiorna.
+- Sincronizzazione col server e blocco: provati con test automatici e con una prova nel browser (blocco/sblocco, CSP); **non** provato il server su un account Cloudflare reale né la sincronizzazione Google Drive reale.
+- La sincronizzazione col server non è ancora nell'app desktop.
+
+### Verifiche eseguite
+- 187 test automatici (11 nuovi: server, sincronizzazione tra due dispositivi tramite l'API, blocco cifrato, limiti zip), controllo dei tipi, build; prova nel browser con CSP applicata: nessuna violazione, blocco e sblocco funzionanti.
+
+## [0.5.0] — 2026-11-30
+
+### Novità
+- **Importazione da Excel (.xlsx)**, oltre al CSV, da Impostazioni → *Importa da CSV o Excel*. Il file si legge sul dispositivo (non viene inviato da nessuna parte). Se il file ha più fogli puoi sceglierne uno (si parte dal primo che contiene una tabella riconoscibile); titoli e saldi sopra la tabella vengono saltati e le colonne "Data", "Importo", "Categoria", "Nota", "Pagamento" si riconoscono dalle intestazioni, in italiano e inglese. Le date di Excel non si spostano di giorno col fuso orario. Anteprima, segnalazione delle righe non valide e salto dei duplicati sono gli stessi del CSV.
+- Il vecchio formato **.xls** non è supportato: l'app spiega come risalvarlo come .xlsx.
+- Guida per la web app personale: `docs/WEBAPP-PERSONALE.md`.
+
+### Cambiato
+- Elenco delle categorie in Impostazioni ripiegabile e senza colori (coerente col design); pulsante di scelta file più leggibile.
+- Icona dell'app e colori di barra/splash in nero e arancione (anche per l'app desktop).
+- Il lettore Excel è un pezzo separato che si scarica solo quando serve (e a riposo, per funzionare offline dopo la prima volta): l'app di base non è diventata più pesante.
+
+### Limiti noti
+- Le colonne "Entrate" e "Uscite" separate (invece di un'unica colonna con segno) non sono ancora riconosciute.
+- Formule: si legge il valore salvato nel file. Fogli protetti da password non sono leggibili.
+- Provato con file creati da Excel/LibreOffice-compatibili generati in laboratorio (openpyxl e un generatore di prova), non con estratti conto reali di banche.
+
+### Verifiche eseguite
+- 176 test automatici (5 nuovi sull'xlsx), controllo dei tipi, build; prova nel browser con un file a 2 fogli, titolo sopra la tabella e fuso orario di Los Angeles.
+
+## [0.4.0] — 2026-11-30
+
+### Novità
+- **Tipologie di pagamento**: contanti, carta di debito, carta di credito, bonifico, addebito diretto, portafoglio digitale, altro. Si scelgono (facoltativamente) quando registri un movimento o una spesa ricorrente; per i nuovi movimenti viene proposto l'ultimo metodo usato. Compaiono nell'elenco, si possono usare come filtro, sono nel CSV esportato (colonna "Pagamento", riconosciuta anche in importazione) e nelle statistiche ("Per metodo di pagamento").
+- **31 categorie predefinite** (prima 9): 24 per le uscite (ristoranti e bar, auto e carburante, telefono e internet, abbigliamento, abbonamenti, viaggi, istruzione, figli, animali, assicurazioni, tasse, banca e commissioni, tecnologia…) e 7 per le entrate (bonus, rimborsi, investimenti, vendite, regali ricevuti…). Con icona e nome tradotti in italiano e inglese. Chi aggiorna le riceve automaticamente: le categorie e le scelte già fatte (rinomine, archiviazioni) restano com'erano.
+- **Scelta rapida della categoria**: griglia con icone invece del menu a tendina; compaiono prima le più usate.
+
+### Cambiato
+- **Design "Notte"**: nero, bianco e arancione (Archivo). Tema scuro (predefinito), chiaro o come il dispositivo, da Impostazioni → Aspetto. Il saldo del mese è il numero grande della Home; il budget è una barra che passa dal bianco all'arancione quando ti avvicini al limite, a righe oltre il limite (e lo dice anche a parole).
+- **Leggibilità e uso**: testo e pulsanti più grandi (almeno 48 px), importo grande nella scheda di inserimento, "Oggi"/"Ieri" per la data, riga dei movimenti con metodo di pagamento, conteggio dei movimenti filtrati.
+- **Computer**: menu laterale con pulsante "Aggiungi movimento", Home a due colonne, scorciatoia da tastiera **N** per un nuovo movimento.
+
+### Compatibilità
+- Schema dei dati 3. Le versioni 0.3 e precedenti **non riescono a leggere** i dati sincronizzati dalla 0.4: aggiorna l'app su tutti i dispositivi prima di riattivare la sincronizzazione. I dati salvati sul dispositivo vengono migrati automaticamente, senza perdite. I backup di versioni precedenti si ripristinano normalmente.
+
+### Verifiche eseguite
+- 171 test automatici, controllo dei tipi, build, 2 suite end-to-end, screenshot mobile e desktop in scuro e chiaro. Non verificato su telefoni reali né con la sincronizzazione Google Drive reale.
+
+## [0.3.0] — 2026-11-30
+
+### Cambiato
+- **Nuovo aspetto**: palette "patina di rame" (verdigris su carta fredda, tema scuro coordinato), caratteri Bricolage Grotesque (titoli e importi) e Figtree (testo), inclusi nell'app e quindi funzionanti offline.
+- **Home**: un anello a bordo zigrinato, come una moneta, mostra quanta parte del budget totale (o delle entrate, se non c'è un budget) hai già speso; al centro il saldo del mese. L'anello vira ad ambra e rosso quando ti avvicini o superi il limite; il valore è leggibile anche a screen reader.
+- Movimenti raggruppati in un unico pannello con righe separate da filetti, invece di una scheda per riga; icone di categoria in tessere arrotondate; indicatore sul menu attivo; pulsante "+" con alone.
+- Nessuna modifica ai dati o alla sincronizzazione.
+
+### Verifiche eseguite
+- 163 test, controllo dei tipi, build, 2 suite end-to-end, screenshot mobile/desktop in chiaro e scuro. Non verificato su telefoni reali.
+
+## [0.2.1] — 2026-11-30
+
+### Cambiato
+- **Icone vettoriali (Lucide) al posto delle emoji** per navigazione, categorie predefinite, budget, pulsanti e indicatori. Hanno lo stesso aspetto su Windows, macOS, Linux, Android e iOS, seguono il colore della categoria e sono incluse nell'app (nessun download, funzionano offline). Licenza ISC: testo in `THIRD-PARTY-LICENSES.md`.
+- Le categorie create da te con un'emoji scelta la mantengono; quelle con l'icona di default mostrano l'icona "etichetta". I dati salvati non cambiano: nessuna modifica allo schema, nessuna migrazione, la sincronizzazione con la 0.2.0 resta compatibile.
+- Nelle liste a tendina (categoria, budget) non compaiono più le emoji delle categorie predefinite, perché i menu non possono mostrare icone vettoriali.
+- Nell'elenco delle categorie in Impostazioni l'icona è ora in un cerchio colorato, come nel resto dell'app.
+- Icona "ricevuta con €" per Movimenti e per "Totale uscite" (invece di quella con il simbolo del dollaro).
+
+### Verifiche eseguite
+- 163 test automatici (5 nuovi sulle icone), controllo dei tipi e build di produzione.
+- Prova nel browser: le 13 verifiche della 0.1.0 e le 19 della 0.2.0 senza regressioni; controllo visivo su telefono delle schermate Panoramica e Impostazioni.
+
+### Non verificato
+- Aspetto delle icone nel tema scuro e su telefoni reali; app desktop su Windows e macOS (invariato rispetto alla 0.2.0).
+
 ## [0.2.0] — 2026-11-15
 
 ### Aggiunto
@@ -75,5 +161,6 @@ Prima versione pubblica (anteprima).
 - App desktop su **Windows e macOS**, installazione dai pacchetti e finestre di salvataggio native.
 - Screen reader, grandi volumi di dati, Safari in navigazione privata, tema scuro e schermata Impostazioni su telefoni reali.
 
+[0.2.1]: https://github.com/OWNER/quattrino/releases/tag/v0.2.1
 [0.2.0]: https://github.com/OWNER/quattrino/releases/tag/v0.2.0
 [0.1.0]: https://github.com/OWNER/quattrino/releases/tag/v0.1.0

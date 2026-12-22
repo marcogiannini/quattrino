@@ -1,6 +1,6 @@
 name: App desktop
 
-# Si avvia quando crei un tag di versione (es. v0.2.0) e prepara una bozza di "Release" su GitHub
+# Si avvia quando crei un tag di versione (es. v0.2.1) e prepara una bozza di "Release" su GitHub
 # con:
 #   Windows: installer .msi e .exe (installabile) + zip con il solo .exe (portatile, senza installazione)
 #   macOS:   .dmg per Apple Silicon e per Intel
@@ -29,6 +29,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:

@@ -129,9 +129,9 @@ describe('CSV', () => {
     ledger.addTransaction({ type: 'expense', amountCents: 1250, categoryId: 'cat-alimentari', date: '2026-11-03', note: '=HYPERLINK("http://x")' });
     ledger.addTransaction({ type: 'income', amountCents: 200000, categoryId: 'cat-stipendio', date: '2026-11-01', note: 'a;b "c"' });
     const csv = transactionsToCsv(ledger.transactions(), ledger.categories());
-    expect(csv.startsWith('﻿Data;Tipo;Categoria;Importo;Nota\r\n')).toBe(true);
-    expect(csv).toContain('2026-11-01;Entrata;Stipendio;2000,00;"a;b ""c"""');
+    expect(csv.startsWith('﻿Data;Tipo;Categoria;Importo;Pagamento;Nota\r\n')).toBe(true);
+    expect(csv).toContain('2026-11-01;Entrata;Stipendio;2000,00;;"a;b ""c"""');
     // La nota che inizia con "=" viene preceduta da apostrofo (nessuna formula eseguita); gli importi restano numeri.
-    expect(csv).toContain('2026-11-03;Uscita;Alimentari;-12,50;"\'=HYPERLINK(""http://x"")"');
+    expect(csv).toContain('2026-11-03;Uscita;Alimentari;-12,50;;"\'=HYPERLINK(""http://x"")"');
   });
 });
