@@ -347,6 +347,10 @@ const it = {
   'sec.changed': 'Passphrase cambiata.',
   'sec.removed': 'Blocco disattivato.',
   'sec.fail': 'Operazione non riuscita: i dati non sono stati modificati.',
+  'acc.title': 'Accesso al sito',
+  'acc.intro': 'Su questo dispositivo sei entrato con email e password. Esci se non è un dispositivo tuo: i dati restano sul dispositivo, ma per riaprire il sito servirà di nuovo l’accesso.',
+  'acc.logout': 'Esci',
+  'acc.fail': 'Uscita non riuscita. Riprova.',
   // errori fatali
   'fatal.title': 'Impossibile aprire i dati locali',
   'fatal.help': 'Se usi la navigazione privata o hai bloccato l’archiviazione del sito, riprova da una finestra normale. I tuoi dati non sono stati modificati.',
@@ -668,6 +672,10 @@ const en: Record<Key, string> = {
   'sec.changed': 'Passphrase changed.',
   'sec.removed': 'Lock turned off.',
   'sec.fail': 'The operation failed: your data was not changed.',
+  'acc.title': 'Site sign-in',
+  'acc.intro': 'You signed in on this device with email and password. Sign out if it is not your device: data stays on the device, but opening the site again will need the sign-in.',
+  'acc.logout': 'Sign out',
+  'acc.fail': 'Sign-out failed. Try again.',
   'fatal.title': 'Unable to open local data',
   'fatal.help': 'If you are using private browsing or have blocked site storage, try again from a normal window. Your data has not been changed.',
 };

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BackupError, exportBackup, readBackup, transactionsToCsv } from '../../core/backup';
 import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
@@ -255,6 +255,50 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
   );
 }
 
+/** Uscita dall'account del sito (visibile solo se l'hosting ha l'accesso con email e password). */
+function AccountPanel({ ledger }: { ledger: Ledger }) {
+  const t = useT(ledger);
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/__auth/status', { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok && (r.headers.get('Content-Type') ?? '').includes('json') ? r.json() : null))
+      .then((j: { enabled?: boolean } | null) => alive && setEnabled(j?.enabled === true))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!enabled) return null;
+  const logout = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const r = await fetch('/__auth/logout', { method: 'POST', credentials: 'same-origin' });
+      if (!r.ok) throw new Error('logout');
+      await ledger.flush();
+      window.location.replace('/');
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card">
+      <h2>{t('acc.title')}</h2>
+      <p className="muted small">{t('acc.intro')}</p>
+      {failed && <p className="error" role="alert">{t('acc.fail')}</p>}
+      <div className="row wrap">
+        <button className="btn" type="button" disabled={busy} onClick={() => void logout()}>{t('acc.logout')}</button>
+      </div>
+    </div>
+  );
+}
+
 export const MIN_LOCK_PASS = 10;
 
 function SecurityPanel({ ledger, secure }: { ledger: Ledger; secure: SecureStorage }) {
@@ -364,6 +408,7 @@ export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync:
         </label>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
+      {!isDesktopApp() && <AccountPanel ledger={ledger} />}
       {secure && <SecurityPanel ledger={ledger} secure={secure} />}
       <RecurringPanel ledger={ledger} />
       <Categories ledger={ledger} />

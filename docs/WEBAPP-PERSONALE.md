@@ -69,3 +69,18 @@ Tre strade, dalla più semplice:
 ## 6. Cose da non dimenticare
 - Fai un **backup** prima di cambiare indirizzo o dominio e dopo grandi importazioni.
 - Per importare lo storico: Impostazioni → *Importa da CSV o Excel* (anteprima prima di confermare, nessun duplicato se ripeti l'importazione).
+
+## Accesso con email e password (0.7.0)
+
+Per chiudere l'intero sito (pagina e API) a chi non conosce le tue credenziali, senza Cloudflare Access e senza carta:
+
+1. Crea l'hash della password (almeno 12 caratteri; non viene salvata né mostrata):
+   `node scripts/hash-password.mjs` oppure `python3 scripts/hash-password.py`
+2. Su Cloudflare, progetto Pages → Impostazioni → Variabili e segreti, aggiungi tre **segreti** (ambiente Produzione):
+   - `LOGIN_EMAIL` — la tua email
+   - `LOGIN_HASH` — il valore stampato dallo script
+   - `SESSION_SECRET` — una stringa casuale di almeno 32 caratteri (es. `openssl rand -hex 24`)
+3. Ridistribuisci il progetto (Distribuzioni → Riprova distribuzione).
+4. Apri il sito: compare la schermata di accesso. Con credenziali sbagliate l'accesso non riesce; dopo 5 tentativi falliti l'indirizzo è bloccato per 15 minuti.
+
+Dimenticata la password: crea un nuovo hash e sostituisci `LOGIN_HASH`; tutte le sessioni decadono. Per uscire da un dispositivo: Impostazioni → Esci.

@@ -2,6 +2,19 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [0.7.0] — 2026-12-22
+
+### Novità
+- **Accesso con email e password** per il sito su Cloudflare Pages (gratuito, senza Cloudflare Access): chi non ha effettuato l'accesso vede solo la schermata di login, sia per la pagina sia per le API. Sessione di 30 giorni in un cookie HttpOnly/Secure/SameSite=Strict firmato; la password è conservata solo come hash PBKDF2-SHA256; dopo 5 tentativi falliti l'indirizzo viene bloccato per 15 minuti. Pulsante "Esci" in Impostazioni. Si attiva impostando i secret `LOGIN_EMAIL`, `LOGIN_HASH` e `SESSION_SECRET`; senza nessuno dei tre la funzione è spenta, con configurazione parziale il sito si chiude. Hash della password: `scripts/hash-password.mjs` (o `.py`).
+
+### Limiti noti
+- È un'autenticazione scritta per questo progetto, non un servizio esterno collaudato. L'accesso resta in più rispetto alla chiave del server (`ACCESS_KEY`) e alla cifratura dei dati: la protezione è a più livelli.
+- Le sessioni non si possono revocare una a una: cambiando la password o `SESSION_SECRET` decadono tutte. Il blocco dei tentativi è per indirizzo IP.
+- L'app desktop non usa questo accesso (non ha la sincronizzazione col server).
+
+### Verifiche eseguite
+- 202 test automatici (15 nuovi per l'accesso), controllo dei tipi, build; prova end-to-end con l'emulatore di Cloudflare (Pages Functions + D1 locale): pagina e API chiuse senza sessione, accesso, cookie, blocco dopo i tentativi, uscita. **Non** ancora provato sul sito reale.
+
 ## [0.6.0] — 2026-11-30
 
 ### Novità
