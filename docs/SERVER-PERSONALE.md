@@ -1,5 +1,7 @@
 # Dati su un tuo server (accesso da ogni dispositivo)
 
+> Dalla 1.0.0, sui siti con accesso i dati si salvano direttamente sul server senza passphrase: quanto segue sulla cifratura vale solo per i siti senza login. Vedi il [README](../README.md).
+
 Con questa configurazione i tuoi dati stanno **sul tuo server** (Cloudflare, piano gratuito) e ogni telefono o computer li tiene allineati. Il server conserva **solo file cifrati sul dispositivo** con la tua passphrase: chi gestisce il server (anche tu, dal pannello Cloudflare) vede byte illeggibili.
 
 > Se dimentichi la passphrase i dati sul server non si recuperano. Tieni sempre un backup (Impostazioni → Esporta backup).

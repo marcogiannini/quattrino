@@ -1,5 +1,7 @@
 # Quattrino come web app personale
 
+> Dalla 1.0.0, sui siti con accesso i dati si salvano direttamente sul server senza passphrase: quanto segue sulla cifratura vale solo per i siti senza login. Vedi il [README](../README.md).
+
 Guida per mettere Quattrino online **solo per te**, usarlo da telefono e computer e non perdere i dati.
 
 ## Come funziona (in breve)
