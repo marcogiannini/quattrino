@@ -2,6 +2,11 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.1.1] — 2026-12-23
+
+### Correzioni
+- Su iPhone e iPad l’icona sulla schermata Home era una semplice "Q": aggiunte le icone PNG, raggiungibili anche prima dell’accesso.
+
 ## [1.1.0] — 2026-12-23
 
 ### Novità

@@ -237,6 +237,7 @@ function htmlPage(status: number, body: string, extra: Record<string, string> = 
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark light">
 <title>Accedi · Quattrino</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${STYLE}
 </head>
 <body>
@@ -320,7 +321,7 @@ ${codeField(8)}
 // ---------------------------------------------------------------- guardia
 
 /** File pubblici necessari al browser prima dell'accesso (il manifest viene richiesto senza cookie). */
-const PUBLIC_PATHS = new Set(['/manifest.webmanifest', '/icon.svg', '/favicon.ico']);
+const PUBLIC_PATHS = new Set(['/manifest.webmanifest', '/icon.svg', '/favicon.ico', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']);
 
 export function authEnabled(cfg: AuthConfig): boolean {
   return Boolean(cfg.email || cfg.passwordHash || cfg.sessionSecret);
