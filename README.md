@@ -6,7 +6,11 @@ Versione attuale: **1.0.0** · [Novità](CHANGELOG.md)
 
 L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
 
-![Accesso, panoramica, movimenti e statistiche, con dati inventati](docs/img/schermate.png)
+<p>
+<img src="docs/img/accesso.png" alt="Accesso" width="240"> <img src="docs/img/panoramica.png" alt="Panoramica" width="240"> <img src="docs/img/movimenti.png" alt="Movimenti" width="240"> <img src="docs/img/statistiche.png" alt="Statistiche" width="240">
+</p>
+
+*Accesso, panoramica, movimenti e statistiche, con dati inventati.*
 
 ## Cosa fa
 
