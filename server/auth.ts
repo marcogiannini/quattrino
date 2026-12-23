@@ -6,6 +6,8 @@
  *  - la sessione è un cookie HttpOnly/Secure/SameSite=Strict firmato con HMAC (nessuno stato sul server);
  *    cambiando la password o SESSION_SECRET tutte le sessioni esistenti decadono;
  *  - dopo 5 tentativi falliti da uno stesso indirizzo l'accesso si blocca per 15 minuti (contatore su D1);
+ *  - con RESEND_API_KEY, un dispositivo nuovo deve anche inserire un codice ricevuto via email (poi è
+ *    ricordato per 90 giorni) e la password si può reimpostare con un codice; senza, queste funzioni sono spente;
  *  - se nessuno dei tre valori è configurato la funzione è spenta; se ne manca solo una parte il sito si
  *    chiude (fail closed).
  */
@@ -16,6 +18,13 @@ export const WINDOW_SECONDS = 15 * 60;
 export const MIN_SECRET_LENGTH = 32;
 export const COOKIE_NAME = '__Host-qtr_session';
 const MAX_BODY = 4096;
+export const DEVICE_DAYS = 90;
+export const CODE_MINUTES = 10;
+export const MAX_CODE_TRIES = 5;
+export const MAX_MAILS = 5;
+export const MIN_NEW_PASSWORD = 12;
+export const DEVICE_COOKIE = '__Host-qtr_device';
+export const PENDING_COOKIE = '__Host-qtr_pending';
 /** Cloudflare Workers non accetta più di 100.000 iterazioni PBKDF2. */
 export const PBKDF2_ITERATIONS = 100_000;
 
@@ -26,11 +35,33 @@ export interface AttemptStore {
   clear(ip: string): Promise<void>;
 }
 
+export type CodePurpose = 'login' | 'reset';
+
+export interface CodeRow {
+  purpose: CodePurpose;
+  hash: string;
+  exp: number;
+  tries: number;
+}
+
+export interface AuthStore {
+  /** Password reimpostata via email; `base` è il LOGIN_HASH in vigore in quel momento. */
+  getPassword(): Promise<{ base: string; hash: string } | null>;
+  setPassword(base: string, hash: string): Promise<void>;
+  saveCode(id: string, purpose: CodePurpose, hash: string, exp: number): Promise<void>;
+  /** Conta un tentativo (in modo atomico) e restituisce la riga aggiornata. */
+  tryCode(id: string): Promise<CodeRow | null>;
+  deleteCode(id: string): Promise<void>;
+}
+
 export interface AuthConfig {
   email: string | undefined;
   passwordHash: string | undefined;
   sessionSecret: string | undefined;
   attempts?: AttemptStore;
+  store?: AuthStore;
+  /** Presente solo se l'invio di email è configurato: spedisce all'indirizzo dell'account. */
+  sendMail?: (subject: string, text: string) => Promise<void>;
   /** Secondi Unix; sostituibile nei test. */
   now?: () => number;
 }
@@ -125,17 +156,17 @@ async function hmacKey(cfg: AuthConfig, usage: 'sign' | 'verify'): Promise<Crypt
   return crypto.subtle.importKey('raw', enc.encode(`${cfg.sessionSecret}|${cfg.passwordHash}`), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
 }
 
-export async function createSession(cfg: AuthConfig, nowSec: number): Promise<string> {
-  const exp = nowSec + SESSION_DAYS * 86400;
-  const nonce = urlSafe(b64e(crypto.getRandomValues(new Uint8Array(12))));
-  const payload = `v1.${exp}.${nonce}`;
+const randomId = (bytes: number): string => urlSafe(b64e(crypto.getRandomValues(new Uint8Array(bytes))));
+
+async function signToken(cfg: AuthConfig, kind: 'v1' | 'd1', exp: number): Promise<string> {
+  const payload = `${kind}.${exp}.${randomId(12)}`;
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(cfg, 'sign'), enc.encode(payload)));
   return `${payload}.${urlSafe(b64e(sig))}`;
 }
 
-export async function sessionValid(token: string, cfg: AuthConfig, nowSec: number): Promise<boolean> {
+async function tokenValid(token: string, kind: 'v1' | 'd1', cfg: AuthConfig, nowSec: number): Promise<boolean> {
   const parts = token.split('.');
-  if (parts.length !== 4 || parts[0] !== 'v1') return false;
+  if (parts.length !== 4 || parts[0] !== kind) return false;
   const exp = Number(parts[1]);
   if (!Number.isInteger(exp) || exp <= nowSec) return false;
   try {
@@ -143,6 +174,15 @@ export async function sessionValid(token: string, cfg: AuthConfig, nowSec: numbe
   } catch {
     return false;
   }
+}
+
+export const createSession = (cfg: AuthConfig, nowSec: number): Promise<string> => signToken(cfg, 'v1', nowSec + SESSION_DAYS * 86400);
+export const sessionValid = (token: string, cfg: AuthConfig, nowSec: number): Promise<boolean> => tokenValid(token, 'v1', cfg, nowSec);
+
+/** La configurazione con la password eventualmente reimpostata via email. Cambiare LOGIN_HASH la annulla. */
+export async function effectiveConfig(cfg: AuthConfig): Promise<AuthConfig> {
+  const saved = await cfg.store?.getPassword();
+  return saved && saved.base === cfg.passwordHash && parsePasswordHash(saved.hash) ? { ...cfg, passwordHash: saved.hash } : cfg;
 }
 
 function readCookie(request: Request, name: string): string {
@@ -153,8 +193,8 @@ function readCookie(request: Request, name: string): string {
   return '';
 }
 
-const sessionCookie = (value: string, maxAge: number): string =>
-  `${COOKIE_NAME}=${value}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Strict`;
+const cookie = (name: string, value: string, maxAge: number): string =>
+  `${name}=${value}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Strict`;
 
 // ---------------------------------------------------------------- risposte
 
@@ -170,16 +210,7 @@ const json = (body: unknown, status: number, extra: Record<string, string> = {})
 
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
-export function loginPage(status: number, message = '', email = '', extra: Record<string, string> = {}): Response {
-  const html = `<!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<meta name="color-scheme" content="dark light">
-<title>Accedi · Quattrino</title>
-<style>
+const STYLE = `<style>
 :root{color-scheme:dark light;--bg:#000;--surface:#0f0f0f;--text:#fff;--muted:#b3b3b3;--line:#3a3a3a;--accent:#ff6a00;--on-accent:#000;--err:#ff8a80}
 @media (prefers-color-scheme:light){:root{--bg:#fff;--surface:#f5f5f5;--text:#000;--muted:#595959;--line:#8a8a8a;--accent:#ff6a00;--err:#b00020}}
 *{box-sizing:border-box}
@@ -192,19 +223,25 @@ p{margin:0;color:var(--muted)}
 label{display:grid;gap:6px;font-weight:600;font-size:15px}
 input{font:inherit;color:var(--text);background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:13px 14px;min-height:48px}
 input:focus-visible,button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+a{color:var(--text)}
 button{font:inherit;font-weight:700;min-height:52px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);cursor:pointer;margin-top:4px}
 .err{color:var(--err);font-weight:600}
-</style>
+</style>`;
+
+function htmlPage(status: number, body: string, extra: Record<string, string> = {}): Response {
+  const html = `<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<title>Accedi · Quattrino</title>
+${STYLE}
 </head>
 <body>
 <main>
-<form method="post" action="/__auth/login">
-<div><h1>Quattrino<span>.</span></h1><p>Accedi per aprire le tue spese.</p></div>
-${message ? `<p class="err" role="alert">${escapeHtml(message)}</p>` : ''}
-<label>Email<input type="email" name="email" autocomplete="username" inputmode="email" required value="${escapeHtml(email)}" ${message ? '' : 'autofocus'}></label>
-<label>Password<input type="password" name="password" autocomplete="current-password" required ${message ? 'autofocus' : ''}></label>
-<button type="submit">Accedi</button>
-</form>
+${body}
 </main>
 </body>
 </html>`;
@@ -219,6 +256,65 @@ ${message ? `<p class="err" role="alert">${escapeHtml(message)}</p>` : ''}
       ...extra,
     },
   });
+}
+
+const heading = (text: string, message: string): string =>
+  `<div><h1>Quattrino<span>.</span></h1><p>${text}</p></div>${message ? `<p class="err" role="alert">${escapeHtml(message)}</p>` : ''}`;
+
+export function loginPage(status: number, message = '', email = '', extra: Record<string, string> = {}, canReset = false): Response {
+  return htmlPage(
+    status,
+    `<form method="post" action="/__auth/login">
+${heading('Accedi per aprire le tue spese.', message)}
+<label>Email<input type="email" name="email" autocomplete="username" inputmode="email" required value="${escapeHtml(email)}" ${message ? '' : 'autofocus'}></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required ${message ? 'autofocus' : ''}></label>
+<button type="submit">Accedi</button>
+${canReset ? '<p><a href="/__auth/reset">Password dimenticata?</a></p>' : ''}
+</form>`,
+    extra,
+  );
+}
+
+const codeField = (digits: number): string =>
+  `<label>Codice di ${digits} cifre<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{${digits}}" maxlength="${digits}" required autofocus></label>`;
+
+function codePage(status: number, message = '', extra: Record<string, string> = {}): Response {
+  return htmlPage(
+    status,
+    `<form method="post" action="/__auth/code">
+${heading('Dispositivo nuovo: ti ho inviato un codice via email. Vale 10 minuti.', message)}
+${codeField(6)}
+<button type="submit">Conferma</button>
+<p><a href="/__auth/login">Ricomincia</a></p>
+</form>`,
+    extra,
+  );
+}
+
+function resetPage(status: number, message = ''): Response {
+  return htmlPage(
+    status,
+    `<form method="post" action="/__auth/reset">
+${heading('Scrivi l’email dell’account: riceverai un codice per scegliere una nuova password.', message)}
+<label>Email<input type="email" name="email" autocomplete="username" required autofocus></label>
+<button type="submit">Inviami il codice</button>
+<p><a href="/__auth/login">Torna all’accesso</a></p>
+</form>`,
+  );
+}
+
+function newPasswordPage(status: number, message = '', extra: Record<string, string> = {}): Response {
+  return htmlPage(
+    status,
+    `<form method="post" action="/__auth/reset/confirm">
+${heading('Se l’indirizzo è quello dell’account, ti è arrivato un codice.', message)}
+${codeField(8)}
+<label>Nuova password (almeno ${MIN_NEW_PASSWORD} caratteri)<input type="password" name="password" autocomplete="new-password" minlength="${MIN_NEW_PASSWORD}" required></label>
+<button type="submit">Salva la nuova password</button>
+<p><a href="/__auth/login">Torna all’accesso</a></p>
+</form>`,
+    extra,
+  );
 }
 
 // ---------------------------------------------------------------- guardia
@@ -240,45 +336,61 @@ export function authConfigured(cfg: AuthConfig): boolean {
   );
 }
 
+const clock = (cfg: AuthConfig): number => (cfg.now ?? (() => Math.floor(Date.now() / 1000)))();
+const mailEnabled = (cfg: AuthConfig): boolean => Boolean(cfg.sendMail && cfg.store);
+
 /** Vero solo se l'accesso è configurato del tutto e la richiesta porta una sessione valida. */
 export async function hasSession(request: Request, cfg: AuthConfig): Promise<boolean> {
   if (!authConfigured(cfg)) return false;
-  const now = (cfg.now ?? (() => Math.floor(Date.now() / 1000)))();
   const token = readCookie(request, COOKIE_NAME);
-  return Boolean(token) && (await sessionValid(token, cfg, now));
+  return Boolean(token) && (await sessionValid(token, await effectiveConfig(cfg), clock(cfg)));
 }
 
 /** Restituisce una risposta se la richiesta va bloccata o gestita qui, altrimenti null (si può proseguire). */
-export async function guard(request: Request, cfg: AuthConfig): Promise<Response | null> {
-  if (!authEnabled(cfg)) return null;
-  if (!authConfigured(cfg)) return json({ error: 'login-not-configured' }, 503);
+export async function guard(request: Request, env: AuthConfig): Promise<Response | null> {
+  if (!authEnabled(env)) return null;
+  if (!authConfigured(env)) return json({ error: 'login-not-configured' }, 503);
 
-  const now = (cfg.now ?? (() => Math.floor(Date.now() / 1000)))();
   const url = new URL(request.url);
   const path = url.pathname;
-
-  if (path === '/__auth/status') return json({ enabled: true }, 200);
+  if (PUBLIC_PATHS.has(path)) return null;
+  if (path === '/__auth/status') return json({ enabled: true, codes: mailEnabled(env) }, 200);
 
   if (path === '/__auth/logout') {
     if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405);
     if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
-    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+    const res = json({ ok: true }, 200);
+    res.headers.append('Set-Cookie', cookie(COOKIE_NAME, '', 0));
+    res.headers.append('Set-Cookie', cookie(DEVICE_COOKIE, '', 0));
+    return res;
   }
 
-  if (path === '/__auth/login') {
-    if (request.method === 'GET' || request.method === 'HEAD') return loginPage(200);
+  const cfg = await effectiveConfig(env);
+  const now = clock(cfg);
+  const isGet = request.method === 'GET' || request.method === 'HEAD';
+
+  const forms: Record<string, (r: Request, c: AuthConfig, n: number) => Promise<Response>> = {
+    '/__auth/login': login,
+    '/__auth/code': confirmCode,
+    '/__auth/reset': startReset,
+    '/__auth/reset/confirm': confirmReset,
+  };
+  const handler = forms[path];
+  if (handler) {
+    if (path !== '/__auth/login' && !mailEnabled(cfg)) return json({ error: 'not-found' }, 404);
+    if (isGet) return path === '/__auth/reset' ? resetPage(200) : loginPage(200, '', '', {}, mailEnabled(cfg));
     if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405);
-    return login(request, cfg, now);
+    if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
+    if (Number(request.headers.get('Content-Length') ?? '0') > MAX_BODY) return json({ error: 'too-large' }, 413);
+    return handler(request, cfg, now);
   }
-
-  if (PUBLIC_PATHS.has(path)) return null;
 
   const token = readCookie(request, COOKIE_NAME);
   if (token && (await sessionValid(token, cfg, now))) return null;
 
   if (path.startsWith('/api/')) return json({ error: 'login-required' }, 401);
   const wantsPage = request.method === 'GET' && (request.headers.get('Accept') ?? '').includes('text/html');
-  if (wantsPage) return loginPage(401);
+  if (wantsPage) return loginPage(401, '', '', {}, mailEnabled(cfg));
   return json({ error: 'login-required' }, 401);
 }
 
@@ -294,39 +406,145 @@ export function sameOrigin(request: Request): boolean {
   return !origin || origin === new URL(request.url).origin;
 }
 
-async function login(request: Request, cfg: AuthConfig, now: number): Promise<Response> {
-  if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
-  if (Number(request.headers.get('Content-Length') ?? '0') > MAX_BODY) return json({ error: 'too-large' }, 413);
+const clientIp = (request: Request): string => request.headers.get('CF-Connecting-IP') ?? 'unknown';
 
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-  const store = cfg.attempts;
-  if (store && (await store.failures(ip, now - WINDOW_SECONDS)) >= MAX_FAILURES) {
-    return loginPage(429, 'Troppi tentativi. Riprova tra 15 minuti.', '', { 'Retry-After': String(WINDOW_SECONDS) });
-  }
+async function blocked(cfg: AuthConfig, key: string, now: number, max: number): Promise<boolean> {
+  return Boolean(cfg.attempts) && (await cfg.attempts!.failures(key, now - WINDOW_SECONDS)) >= max;
+}
 
-  let email = '';
-  let password = '';
+async function fields(request: Request, ...names: string[]): Promise<string[] | null> {
   try {
     const form = await request.formData();
-    const e = form.get('email');
-    const p = form.get('password');
-    email = typeof e === 'string' ? e.slice(0, 254) : '';
-    password = typeof p === 'string' ? p.slice(0, 1024) : '';
+    return names.map((n) => {
+      const v = form.get(n);
+      return typeof v === 'string' ? v.slice(0, 1024) : '';
+    });
   } catch {
-    return loginPage(400, 'Richiesta non valida.');
+    return null;
   }
+}
+
+/** Il codice non è salvato in chiaro: se ne conserva l'HMAC, legato all'identificativo della richiesta. */
+async function codeHash(cfg: AuthConfig, id: string, code: string): Promise<string> {
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(cfg, 'sign'), enc.encode(`code|${id}|${code}`));
+  return b64e(new Uint8Array(sig));
+}
+
+function randomDigits(n: number): string {
+  let out = '';
+  while (out.length < n) {
+    const [b] = crypto.getRandomValues(new Uint8Array(1));
+    if (b < 250) out += String(b % 10); // senza distorsione
+  }
+  return out;
+}
+
+/** Crea e spedisce un codice. Restituisce l'identificativo da mettere nel cookie, null se il limite è raggiunto. */
+async function sendCode(cfg: AuthConfig, purpose: CodePurpose, digits: number, now: number): Promise<string | null> {
+  const key = `mail:${purpose}`;
+  if (await blocked(cfg, key, now, MAX_MAILS)) return null;
+  await cfg.attempts?.addFailure(key, now);
+  const id = randomId(24);
+  const code = randomDigits(digits);
+  await cfg.store!.saveCode(id, purpose, await codeHash(cfg, id, code), now + CODE_MINUTES * 60);
+  const what = purpose === 'login' ? 'accedere da un nuovo dispositivo' : 'scegliere una nuova password';
+  await cfg.sendMail!(`${code} è il tuo codice Quattrino`, `Codice per ${what}: ${code}\n\nVale ${CODE_MINUTES} minuti. Se non sei stato tu, cambia la password di accesso.`);
+  return id;
+}
+
+async function codeMatches(cfg: AuthConfig, id: string, code: string, purpose: CodePurpose, now: number): Promise<'ok' | 'wrong' | 'gone'> {
+  const row = id ? await cfg.store!.tryCode(id) : null;
+  if (!row || row.purpose !== purpose || row.exp <= now || row.tries > MAX_CODE_TRIES) return 'gone';
+  return (await sameText(row.hash, await codeHash(cfg, id, code.trim()))) ? 'ok' : 'wrong';
+}
+
+async function enter(cfg: AuthConfig, now: number, trustDevice: boolean): Promise<Response> {
+  const headers = new Headers({ ...BASE_HEADERS, Location: '/' });
+  headers.append('Set-Cookie', cookie(COOKIE_NAME, await createSession(cfg, now), SESSION_DAYS * 86400));
+  if (trustDevice) {
+    headers.append('Set-Cookie', cookie(DEVICE_COOKIE, await signToken(cfg, 'd1', now + DEVICE_DAYS * 86400), DEVICE_DAYS * 86400));
+    headers.append('Set-Cookie', cookie(PENDING_COOKIE, '', 0));
+  }
+  return new Response(null, { status: 303, headers });
+}
+
+const tooMany = (): Response => loginPage(429, 'Troppi tentativi. Riprova tra 15 minuti.', '', { 'Retry-After': String(WINDOW_SECONDS) });
+const noMail = (): Response => loginPage(503, 'Non riesco a inviare il codice via email. Riprova più tardi.');
+
+async function login(request: Request, cfg: AuthConfig, now: number): Promise<Response> {
+  const ip = clientIp(request);
+  const canReset = mailEnabled(cfg);
+  if (await blocked(cfg, ip, now, MAX_FAILURES)) return tooMany();
+  const f = await fields(request, 'email', 'password');
+  if (!f) return loginPage(400, 'Richiesta non valida.', '', {}, canReset);
+  const [email, password] = [f[0].slice(0, 254), f[1]];
 
   if (!(await credentialsMatch(email, password, cfg))) {
-    if (store) await store.addFailure(ip, now);
-    return loginPage(401, 'Email o password non corrette.', email);
+    await cfg.attempts?.addFailure(ip, now);
+    return loginPage(401, 'Email o password non corrette.', email, {}, canReset);
   }
+  await cfg.attempts?.clear(ip);
 
-  if (store) await store.clear(ip);
-  const token = await createSession(cfg, now);
-  return new Response(null, {
-    status: 303,
-    headers: { ...BASE_HEADERS, Location: '/', 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) },
-  });
+  if (!mailEnabled(cfg) || (await tokenValid(readCookie(request, DEVICE_COOKIE), 'd1', cfg, now))) return enter(cfg, now, false);
+  try {
+    const id = await sendCode(cfg, 'login', 6, now);
+    if (!id) return tooMany();
+    return codePage(200, '', { 'Set-Cookie': cookie(PENDING_COOKIE, id, CODE_MINUTES * 60) });
+  } catch {
+    return noMail();
+  }
+}
+
+async function confirmCode(request: Request, cfg: AuthConfig, now: number): Promise<Response> {
+  const ip = clientIp(request);
+  if (await blocked(cfg, ip, now, MAX_FAILURES)) return tooMany();
+  const id = readCookie(request, PENDING_COOKIE);
+  const f = await fields(request, 'code');
+  const outcome = f ? await codeMatches(cfg, id, f[0], 'login', now) : 'wrong';
+  if (outcome === 'gone') return loginPage(401, 'Codice scaduto: accedi di nuovo.', '', {}, true);
+  if (outcome === 'wrong') {
+    await cfg.attempts?.addFailure(ip, now);
+    return codePage(401, 'Codice non corretto.');
+  }
+  await cfg.store!.deleteCode(id);
+  return enter(cfg, now, true);
+}
+
+async function startReset(request: Request, cfg: AuthConfig, now: number): Promise<Response> {
+  const f = await fields(request, 'email');
+  if (!f) return resetPage(400, 'Richiesta non valida.');
+  // La risposta è la stessa per qualsiasi indirizzo: non rivela quale sia quello dell'account.
+  let id: string | null = randomId(24);
+  if (await sameText(f[0].trim().toLowerCase(), (cfg.email ?? '').trim().toLowerCase())) {
+    try {
+      id = await sendCode(cfg, 'reset', 8, now);
+    } catch {
+      return noMail();
+    }
+    if (!id) return tooMany();
+  }
+  return newPasswordPage(200, '', { 'Set-Cookie': cookie(PENDING_COOKIE, id, CODE_MINUTES * 60) });
+}
+
+async function confirmReset(request: Request, cfg: AuthConfig, now: number): Promise<Response> {
+  const ip = clientIp(request);
+  if (await blocked(cfg, ip, now, MAX_FAILURES)) return tooMany();
+  const id = readCookie(request, PENDING_COOKIE);
+  const f = await fields(request, 'code', 'password');
+  if (!f) return newPasswordPage(400, 'Richiesta non valida.');
+  if (f[1].length < MIN_NEW_PASSWORD) return newPasswordPage(400, `La password deve avere almeno ${MIN_NEW_PASSWORD} caratteri.`);
+  const outcome = await codeMatches(cfg, id, f[0], 'reset', now);
+  if (outcome === 'gone') return resetPage(401, 'Codice scaduto: richiedine un altro.');
+  if (outcome === 'wrong') {
+    await cfg.attempts?.addFailure(ip, now);
+    return newPasswordPage(401, 'Codice non corretto.');
+  }
+  await cfg.store!.deleteCode(id);
+  // `cfg.passwordHash` può essere già una password reimpostata: la base resta il LOGIN_HASH configurato.
+  const saved = await cfg.store!.getPassword();
+  const base = saved && saved.hash === cfg.passwordHash ? saved.base : cfg.passwordHash!;
+  await cfg.store!.setPassword(base, await makePasswordHash(f[1]));
+  return loginPage(200, 'Password cambiata: accedi con quella nuova.', '', { 'Set-Cookie': cookie(PENDING_COOKIE, '', 0) }, true);
 }
 
 // ---------------------------------------------------------------- tentativi su D1
@@ -365,5 +583,52 @@ export function d1Attempts(db: D1Like): AttemptStore {
       await init();
       await db.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run();
     },
+  };
+}
+
+export function d1AuthStore(db: D1Like): AuthStore {
+  let ready: Promise<unknown> | undefined;
+  const init = (): Promise<unknown> =>
+    (ready ??= Promise.all([
+      db.prepare('CREATE TABLE IF NOT EXISTS login_codes (id TEXT PRIMARY KEY, purpose TEXT NOT NULL, hash TEXT NOT NULL, exp INTEGER NOT NULL, tries INTEGER NOT NULL)').run(),
+      db.prepare('CREATE TABLE IF NOT EXISTS login_password (k INTEGER PRIMARY KEY, base TEXT NOT NULL, hash TEXT NOT NULL)').run(),
+    ]).catch((e) => {
+      ready = undefined;
+      throw e;
+    }));
+  return {
+    async getPassword() {
+      await init();
+      return db.prepare('SELECT base, hash FROM login_password WHERE k = 1').bind().first<{ base: string; hash: string }>();
+    },
+    async setPassword(base, hash) {
+      await init();
+      await db.prepare('INSERT INTO login_password (k, base, hash) VALUES (1, ?, ?) ON CONFLICT(k) DO UPDATE SET base = excluded.base, hash = excluded.hash').bind(base, hash).run();
+    },
+    async saveCode(id, purpose, hash, exp) {
+      await init();
+      await db.prepare('DELETE FROM login_codes WHERE exp < ?').bind(exp - CODE_MINUTES * 60).run();
+      await db.prepare('INSERT INTO login_codes (id, purpose, hash, exp, tries) VALUES (?, ?, ?, ?, 0)').bind(id, purpose, hash, exp).run();
+    },
+    async tryCode(id) {
+      await init();
+      return db.prepare('UPDATE login_codes SET tries = tries + 1 WHERE id = ? RETURNING purpose, hash, exp, tries').bind(id).first<CodeRow>();
+    },
+    async deleteCode(id) {
+      await init();
+      await db.prepare('DELETE FROM login_codes WHERE id = ?').bind(id).run();
+    },
+  };
+}
+
+/** Invio con Resend. Senza un dominio verificato si può scrivere solo all'indirizzo del proprio account. */
+export function resendMailer(apiKey: string, to: string, from = 'Quattrino <onboarding@resend.dev>', fetchImpl: typeof fetch = (...a) => fetch(...a)) {
+  return async (subject: string, text: string): Promise<void> => {
+    const res = await fetchImpl('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: [to], subject, text }),
+    });
+    if (!res.ok) throw new Error(`Invio email non riuscito (${res.status}).`);
   };
 }

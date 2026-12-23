@@ -133,9 +133,10 @@ export function d1Table(db: D1Like): FileTable {
     async put(name, data) {
       await db
         .prepare(
-          'INSERT INTO files (name, data, version) VALUES (?, ?, 1) ON CONFLICT(name) DO UPDATE SET data = excluded.data, version = files.version + 1',
+          // La versione segue l'orologio: un file cancellato e ricreato non ripete mai una versione già vista.
+          'INSERT INTO files (name, data, version) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET data = excluded.data, version = max(files.version + 1, excluded.version)',
         )
-        .bind(name, data)
+        .bind(name, data, Date.now())
         .run();
     },
     async remove(name) {

@@ -1,9 +1,11 @@
-import { monthRange } from '../../core/dates';
+import { useState } from 'react';
+import { monthRange, todayISO } from '../../core/dates';
 import type { Ledger } from '../../core/ledger';
-import { budgetStatuses, totals, type BudgetStatus } from '../../core/stats';
+import { budgetStatuses, frequentExpenses, totals, type BudgetStatus, type FrequentExpense } from '../../core/stats';
 import type { TFn } from '../../i18n';
 import type { Transaction } from '../../core/types';
-import { MonthNav, money, moneyParts, useT } from '../common';
+import { backupDue, snoozeBackup } from '../reminders';
+import { MonthNav, categoryName, money, moneyParts, useT } from '../common';
 import { budgetName } from './Budget';
 import { TxRow } from './Transactions';
 
@@ -14,6 +16,8 @@ export function Overview({
   onEdit,
   onOpenBudget,
   onOpenTransactions,
+  onOpenBackup,
+  onQuickAdded,
 }: {
   ledger: Ledger;
   month: string;
@@ -21,6 +25,8 @@ export function Overview({
   onEdit: (tx: Transaction) => void;
   onOpenBudget: () => void;
   onOpenTransactions: () => void;
+  onOpenBackup?: () => void;
+  onQuickAdded?: (id: string) => void;
 }) {
   const t = useT(ledger);
   const txs = ledger.transactions();
@@ -32,6 +38,15 @@ export function Overview({
   const minis = sorted.filter((b) => b !== main).slice(0, 3);
   const recent = txs.filter((x) => x.date >= from && x.date <= to).slice(0, 7);
   const bal = moneyParts(ledger, tot.netCents);
+  const today = todayISO();
+  const usable = new Set(ledger.categories().filter((c) => !c.archived).map((c) => c.id));
+  const quick = frequentExpenses(txs, today).filter((f) => usable.has(f.categoryId)).slice(0, 4);
+  const [, setSnoozed] = useState(0);
+  const needBackup = backupDue(txs.length);
+  const quickAdd = (f: FrequentExpense) => {
+    const tx = ledger.addTransaction({ type: 'expense', amountCents: f.amountCents, categoryId: f.categoryId, date: today, note: f.note, ...(f.payment ? { payment: f.payment } : {}) });
+    onQuickAdded?.(tx.id);
+  };
 
   return (
     <div className="home">
@@ -42,6 +57,32 @@ export function Overview({
           <div className="cap">{t('ov.balance')}</div>
           <div className="bignum num">{bal.main}<small>{bal.rest}</small></div>
         </section>
+        {needBackup && (
+          <div className="notice">
+            <span>{t('ov.backupDue')}</span>
+            <span className="actions">
+              <button className="btn sm primary" onClick={onOpenBackup}>{t('ov.backupGo')}</button>
+              <button className="btn sm" onClick={() => { snoozeBackup(); setSnoozed((n) => n + 1); }}>{t('ov.later')}</button>
+            </span>
+          </div>
+        )}
+        {quick.length > 0 && (
+          <section aria-label={t('ov.quick')}>
+            <h2>{t('ov.quick')}</h2>
+            <div className="quick">
+              {quick.map((f) => {
+                const label = f.note || categoryName(t, ledger.category(f.categoryId));
+                return (
+                  <button key={`${f.categoryId}|${f.amountCents}|${f.note}|${f.payment ?? ''}`} className="btn" onClick={() => quickAdd(f)}>
+                    <span>{label}</span>
+                    <strong className="num">{money(ledger, f.amountCents)}</strong>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <dl className="flows">
           <div><dt>{t('common.income')}</dt><dd className="num">+{money(ledger, tot.incomeCents)}</dd></div>
           <div><dt>{t('common.expenses')}</dt><dd className="num">−{money(ledger, tot.expenseCents)}</dd></div>

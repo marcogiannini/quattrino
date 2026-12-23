@@ -4,6 +4,7 @@ import type { Ledger } from '../../core/ledger';
 import { monthlySeries, sumByCategory, sumByPayment, totals } from '../../core/stats';
 import type { TxType } from '../../core/types';
 import { MonthNav, money, useT } from '../common';
+import { CompareCards } from './Compare';
 import { CategoryBars, MonthlyChart, PaymentBars } from '../charts';
 
 type Period = 'month' | 'last3' | 'last6' | 'last12' | 'year';
@@ -81,6 +82,8 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
         <h2>{t('st.byPayment')}</h2>
         <PaymentBars ledger={ledger} rows={data.pays} />
       </div>
+
+      <CompareCards ledger={ledger} txs={txs} month={month} />
       </div>
     </>
   );

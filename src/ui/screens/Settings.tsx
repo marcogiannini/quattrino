@@ -6,6 +6,7 @@ import { LANGUAGES, langOf } from '../../i18n';
 import { CategoryIcon, categoryName, errorText, useT } from '../common';
 import { ImportPanel } from './ImportPanel';
 import { RecurringPanel } from './Recurring';
+import { markBackup } from '../reminders';
 import { confirmAction, isDesktopApp, saveFile } from '../desktop';
 import type { SyncProvider, SyncUi } from '../useSync';
 import { getTheme, setTheme, type Theme } from '../theme';
@@ -110,6 +111,41 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
   const connected = sync.status !== 'off';
   const siteLogin = useSiteLogin();
   const state = ledger.getState();
+  const [changing, setChanging] = useState(false);
+  const [newPass, setNewPass] = useState('');
+  const [newPass2, setNewPass2] = useState('');
+
+  const change = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (newPass !== newPass2) return setError(t('sec.mismatch'));
+    if (!(await confirmAction(t('sy.changeConfirm')))) return;
+    setBusy(true);
+    try {
+      await sync.changePassphrase(newPass);
+      setChanging(false);
+      setNewPass('');
+      setNewPass2('');
+    } catch (err) {
+      setError(errorText(err, ledger));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    setError('');
+    if (!(await confirmAction(t('sy.resetConfirm')))) return;
+    setBusy(true);
+    try {
+      await sync.resetRemote({ provider, clientId, accessKey, passphrase: pass, siteLogin });
+      setPass('');
+    } catch (err) {
+      setError(errorText(err, ledger));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const connect = async (e: FormEvent) => {
     e.preventDefault();
@@ -139,12 +175,28 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
           <div className="row wrap">
             <button className="btn primary" disabled={sync.status === 'syncing'} onClick={() => void sync.syncNow()}>{t('sy.now')}</button>
             <button className="btn" onClick={() => void sync.disconnect()}>{t('sy.disconnect')}</button>
+            {sync.provider === 'server' && <button className="btn" type="button" aria-expanded={changing} onClick={() => { setChanging(!changing); setError(''); }}>{t('sy.change')}</button>}
           </div>
+          {changing && (
+            <form onSubmit={change} noValidate style={{ marginTop: 12 }}>
+              <p className="muted small">{t('sy.changeHelp')}</p>
+              <label>
+                {t('sy.newPass')}
+                <input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} autoComplete="new-password" />
+              </label>
+              <label>
+                {t('sec.pass2')}
+                <input type="password" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} autoComplete="new-password" />
+              </label>
+              <button className="btn primary" type="submit" disabled={busy}>{t('sy.change')}</button>
+            </form>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
           {sync.status === 'needs-auth' && sync.provider === 'google' && <p className="error">{t('sy.expired')}</p>}
         </>
       ) : (
         <form onSubmit={connect} noValidate>
-          {sync.wasEnabled && <p className="muted small">{t('sy.resume')}</p>}
+          {sync.mismatch ? <p className="error" role="alert">{t('sy.wrongPass')}</p> : sync.wasEnabled && <p className="muted small">{t('sy.resume')}</p>}
           <div className="seg" role="radiogroup" aria-label={t('sy.provider')}>
             {(['server', 'google'] as const).map((p) => (
               <button key={p} type="button" role="radio" aria-checked={provider === p} aria-pressed={provider === p} onClick={() => setProvider(p)}>{t(`sy.p.${p}`)}</button>
@@ -170,6 +222,13 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
           </label>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn primary" type="submit" disabled={busy}>{busy ? t('sy.connecting') : provider === 'server' ? t('sy.connectServer') : t('sy.connect')}</button>
+          {sync.mismatch && provider === 'server' && (
+            <>
+              <p className="muted small" style={{ marginTop: 12 }}>{t('sy.resetHelp')}</p>
+              <button className="btn danger" type="button" disabled={busy} onClick={() => void reset()}>{t('sy.reset')}</button>
+            </>
+          )}
+          {!sync.mismatch && provider === 'server' && <p className="muted small">{t('sy.remember')}</p>}
         </form>
       )}
       {state.conflictLog.length > 0 && (
@@ -203,6 +262,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
       const bytes = await exportBackup(ledger.getSnapshot(), { passphrase: pass || undefined });
       const r = await saveFile(`quattrino-backup-${stamp()}.${pass ? 'quattrino' : 'json'}`, bytes as BlobPart, 'application/octet-stream');
       if (r === 'cancelled') return;
+      markBackup();
       setMsg({ ok: true, text: pass ? t('bk.savedEnc') : t('bk.savedPlain') });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e, ledger) });
@@ -233,7 +293,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
   };
 
   return (
-    <div className="card">
+    <div className="card" id="backup">
       <h2>{t('bk.title')}</h2>
       <p className="muted small">{t('bk.help')}</p>
       <label>
@@ -275,7 +335,7 @@ function useSiteLogin(): boolean {
 }
 
 /** Uscita dall'account del sito (visibile solo se l'hosting ha l'accesso con email e password). */
-function AccountPanel({ ledger }: { ledger: Ledger }) {
+function AccountPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
   const t = useT(ledger);
   const enabled = useSiteLogin();
   const [busy, setBusy] = useState(false);
@@ -288,6 +348,7 @@ function AccountPanel({ ledger }: { ledger: Ledger }) {
     try {
       const r = await fetch('/__auth/logout', { method: 'POST', credentials: 'same-origin' });
       if (!r.ok) throw new Error('logout');
+      await sync.disconnect();
       await ledger.flush();
       window.location.replace('/');
     } catch {
@@ -309,7 +370,7 @@ function AccountPanel({ ledger }: { ledger: Ledger }) {
 
 export const MIN_LOCK_PASS = 10;
 
-function SecurityPanel({ ledger, secure }: { ledger: Ledger; secure: SecureStorage }) {
+function SecurityPanel({ ledger, secure, sync }: { ledger: Ledger; secure: SecureStorage; sync: SyncUi }) {
   const t = useT(ledger);
   const [on, setOn] = useState(secure.enabled);
   const [p1, setP1] = useState('');
@@ -325,6 +386,7 @@ function SecurityPanel({ ledger, secure }: { ledger: Ledger; secure: SecureStora
     try {
       await ledger.flush();
       await secure.enable(p1, ledger.getState());
+      await sync.forgetKey();
       setMsg({ ok: true, text: on ? t('sec.changed') : t('sec.done') });
       setOn(true);
       setP1('');
@@ -416,8 +478,8 @@ export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync:
         </label>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      {!isDesktopApp() && <AccountPanel ledger={ledger} />}
-      {secure && <SecurityPanel ledger={ledger} secure={secure} />}
+      {!isDesktopApp() && <AccountPanel ledger={ledger} sync={sync} />}
+      {secure && <SecurityPanel ledger={ledger} secure={secure} sync={sync} />}
       <RecurringPanel ledger={ledger} />
       <Categories ledger={ledger} />
       {isDesktopApp() ? <DesktopSyncNotice ledger={ledger} /> : <SyncPanel ledger={ledger} sync={sync} />}

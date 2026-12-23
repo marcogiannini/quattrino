@@ -70,6 +70,15 @@ Tre strade, dalla più semplice:
 - Fai un **backup** prima di cambiare indirizzo o dominio e dopo grandi importazioni.
 - Per importare lo storico: Impostazioni → *Importa da CSV o Excel* (anteprima prima di confermare, nessun duplicato se ripeti l'importazione).
 
+## Codice via email e recupero password (0.9.0)
+
+1. Crea un account su resend.com con la **stessa email** di `LOGIN_EMAIL` (senza un dominio verificato Resend scrive solo a quella).
+2. In *API Keys* crea una chiave con il solo permesso di invio.
+3. In Cloudflare: progetto `quattrino` → Settings → Variables and Secrets → aggiungi il secret `RESEND_API_KEY` (Production), poi rifai il deploy.
+4. Prima di uscire dai dispositivi già collegati, prova l'accesso da una finestra privata: deve arrivare il codice (guarda anche nello spam).
+
+Se il codice non arriva e resti fuori, elimina il secret `RESEND_API_KEY` e rifai il deploy: si torna a email e password. Una password reimpostata via email vale finché non cambi `LOGIN_HASH`.
+
 ## Accesso con email e password (0.7.0)
 
 Per chiudere l'intero sito (pagina e API) a chi non conosce le tue credenziali, senza Cloudflare Access e senza carta:

@@ -23,6 +23,10 @@ const noSync = {
   connect: async () => {},
   syncNow: async () => {},
   disconnect: async () => {},
+  mismatch: false,
+  changePassphrase: async () => {},
+  resetRemote: async () => {},
+  forgetKey: async () => {},
 };
 
 async function filledLedger() {

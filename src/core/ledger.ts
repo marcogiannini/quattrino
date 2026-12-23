@@ -452,6 +452,13 @@ export class Ledger {
    * Da chiamare a fine sincronizzazione. `atRevision` è la revisione dello snapshot caricato:
    * se nel frattempo ci sono state modifiche locali, `dirty` resta true.
    */
+  /** Alla (ri)connessione: rileggere tutto dal server e ripubblicare il proprio file con la chiave attuale. */
+  forceResync(): void {
+    this.state.remoteVersions = {};
+    this.state.dirty = true;
+    this.touch(false);
+  }
+
   markSynced(args: {
     atRevision: number;
     uploaded: boolean;

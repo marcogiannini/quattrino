@@ -1,5 +1,5 @@
 import { d1Table, handleApi, type D1Like } from '../../server/api';
-import { hasSession } from '../../server/auth';
+import { d1AuthStore, hasSession } from '../../server/auth';
 
 interface Env {
   DB?: D1Like;
@@ -16,6 +16,7 @@ export const onRequest = async (ctx: { request: Request; env: Env }): Promise<Re
     email: ctx.env.LOGIN_EMAIL,
     passwordHash: ctx.env.LOGIN_HASH,
     sessionSecret: ctx.env.SESSION_SECRET,
+    store: d1AuthStore(ctx.env.DB),
   });
   return handleApi(ctx.request, { files: d1Table(ctx.env.DB), accessKey: ctx.env.ACCESS_KEY, session });
 };

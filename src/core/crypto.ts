@@ -30,14 +30,15 @@ export function isEncryptedBlob(bytes: Uint8Array): boolean {
   return bytes.length > HEADER_LEN && MAGIC.every((m, i) => bytes[i] === m);
 }
 
-async function deriveKey(passphrase: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
-  const material = await subtle().importKey(
-    'raw',
-    new TextEncoder().encode(passphrase.normalize('NFKC')),
-    'PBKDF2',
-    false,
-    ['deriveKey'],
-  );
+/**
+ * La passphrase come chiave di partenza NON estraibile: si può conservare sul dispositivo e usare per
+ * cifrare e decifrare, ma da essa non si può rileggere la frase.
+ */
+export function passphraseMaterial(passphrase: string): Promise<CryptoKey> {
+  return subtle().importKey('raw', new TextEncoder().encode(passphrase.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+}
+
+async function deriveKey(material: CryptoKey, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
   return subtle().deriveKey(
     { name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations },
     material,
@@ -51,11 +52,13 @@ export class PassphraseCipher {
   private readonly keys = new Map<string, Promise<CryptoKey>>();
   private readonly ownSalt = random(16);
 
+  private material: Promise<CryptoKey> | undefined;
+
   constructor(
-    private readonly passphrase: string,
+    private readonly passphrase: string | CryptoKey,
     private readonly iterations = DEFAULT_KDF_ITERATIONS,
   ) {
-    if (passphrase.length === 0) throw new CryptoError('bad-params', 'La passphrase non può essere vuota.');
+    if (passphrase === '') throw new CryptoError('bad-params', 'La passphrase non può essere vuota.');
     if (iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS) {
       throw new CryptoError('bad-params', 'Numero di iterazioni non valido.');
     }
@@ -65,7 +68,9 @@ export class PassphraseCipher {
     const k = `${iterations}:${hex(salt)}`;
     let p = this.keys.get(k);
     if (!p) {
-      p = deriveKey(this.passphrase, salt, iterations);
+      const source = this.passphrase;
+      this.material ??= typeof source === 'string' ? passphraseMaterial(source) : Promise.resolve(source);
+      p = this.material.then((m) => deriveKey(m, salt, iterations));
       this.keys.set(k, p);
     }
     return p;

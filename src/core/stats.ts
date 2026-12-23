@@ -136,3 +136,51 @@ export function budgetStatuses(
     return { budget, spentCents, remainingCents: budget.amountCents - spentCents, ratio, state };
   });
 }
+
+export interface FrequentExpense {
+  categoryId: string;
+  amountCents: number;
+  note: string;
+  payment?: PaymentMethod;
+  count: number;
+}
+
+/** Spese ripetute negli ultimi `days` giorni (almeno tre volte, identiche), dalle più frequenti. */
+export function frequentExpenses(txs: readonly Transaction[], today: string, days = 120, minCount = 3): FrequentExpense[] {
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const acc = new Map<string, FrequentExpense>();
+  for (const t of txs) {
+    // Le ricorrenze si creano da sole: non vanno riproposte a mano.
+    if (t.type !== 'expense' || t.recurringId || !inRange(t, since, today)) continue;
+    const key = JSON.stringify([t.categoryId, t.amountCents, t.note, t.payment ?? null]);
+    const e = acc.get(key) ?? { categoryId: t.categoryId, amountCents: t.amountCents, note: t.note, ...(t.payment ? { payment: t.payment } : {}), count: 0 };
+    e.count += 1;
+    acc.set(key, e);
+  }
+  return [...acc.values()].filter((e) => e.count >= minCount).sort((a, b) => b.count - a.count || b.amountCents - a.amountCents);
+}
+
+export interface CategoryChange {
+  categoryId: string;
+  currentCents: number;
+  previousCents: number;
+  deltaCents: number;
+}
+
+/** Confronto per categoria tra due periodi, dalla variazione più grande. */
+export function compareByCategory(
+  txs: readonly Transaction[],
+  type: TxType,
+  current: { from: string; to: string },
+  previous: { from: string; to: string },
+): CategoryChange[] {
+  const now = new Map(sumByCategory(txs, type, current.from, current.to).map((r) => [r.categoryId, r.totalCents]));
+  const before = new Map(sumByCategory(txs, type, previous.from, previous.to).map((r) => [r.categoryId, r.totalCents]));
+  return [...new Set([...now.keys(), ...before.keys()])]
+    .map((categoryId) => {
+      const currentCents = now.get(categoryId) ?? 0;
+      const previousCents = before.get(categoryId) ?? 0;
+      return { categoryId, currentCents, previousCents, deltaCents: currentCents - previousCents };
+    })
+    .sort((a, b) => Math.abs(b.deltaCents) - Math.abs(a.deltaCents) || a.categoryId.localeCompare(b.categoryId));
+}

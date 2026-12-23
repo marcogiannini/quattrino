@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PassphraseCipher } from '../core/crypto';
+import { PassphraseCipher, passphraseMaterial } from '../core/crypto';
+import { clearSyncKey, loadSyncKey, saveSyncKey } from '../storage/syncKey';
 import type { Ledger } from '../core/ledger';
 import { SyncEngine, type SyncReport } from '../core/sync/engine';
 import { GisTokenProvider } from '../core/sync/googleAuth';
@@ -21,7 +22,15 @@ export interface SyncUi {
   accessKey: string;
   /** In passato l'utente ha attivato la sync su questo dispositivo, ma la sessione va ripresa. */
   wasEnabled: boolean;
+  /** La passphrase inserita non apre i dati già presenti sul server. */
+  mismatch: boolean;
   connect(input: ConnectInput): Promise<void>;
+  /** Ricifra i dati sul server con una nuova passphrase (server personale). */
+  changePassphrase(next: string): Promise<void>;
+  /** Cancella i dati sul server e li ricrea da questo dispositivo. */
+  resetRemote(input: ConnectInput): Promise<void>;
+  /** Dimentica la chiave ricordata (per esempio quando si attiva il blocco locale). */
+  forgetKey(): Promise<void>;
   syncNow(): Promise<void>;
   disconnect(): Promise<void>;
 }
@@ -72,19 +81,25 @@ function saveConfig(c: Config): void {
   }
 }
 
+type Session = { engine: SyncEngine; auth: GisTokenProvider | null; remote: RemoteStore };
+const DEVICE_FILE = /^snap-[0-9a-f]{8}\.quattrino$/;
+
 /**
- * Collega il motore di sincronizzazione alla UI. La passphrase e il token Google restano
- * SOLO in memoria: dopo un riavvio l'utente deve riconnettersi (richiede comunque un gesto
- * dell'utente per il popup di Google). Con un guscio nativo si userà il portachiavi del sistema.
+ * Collega il motore di sincronizzazione alla UI. La passphrase non viene mai salvata; con il server
+ * personale si ricorda sul dispositivo una chiave non estraibile, così la sincronizzazione riparte da
+ * sola. Non la si ricorda quando è attivo il blocco locale. Il token Google resta solo in memoria.
  */
-export function useSync(ledger: Ledger): SyncUi {
+export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): SyncUi {
   const tNow = useT(ledger);
   const tRef = useRef(tNow);
   tRef.current = tNow;
   const t = useCallback<typeof tNow>((k, p) => tRef.current(k, p), []);
   const rev = useSyncExternalStore(ledger.subscribe, () => ledger.revision, () => ledger.revision);
   const [cfg, setCfg] = useState(loadConfig);
-  const session = useRef<{ engine: SyncEngine; auth: GisTokenProvider | null } | null>(null);
+  const session = useRef<Session | null>(null);
+  const [mismatch, setMismatch] = useState(false);
+  const lockRef = useRef(lock);
+  lockRef.current = lock;
   const [st, setSt] = useState<Pick<SyncUi, 'status' | 'message' | 'lastAt' | 'report'>>({
     status: 'off',
     message: '',
@@ -100,9 +115,18 @@ export function useSync(ledger: Ledger): SyncUi {
       const report = await s.engine.sync();
       const wrong = report.errors.some((e) => e.reason === 'wrong-passphrase');
       const newer = report.errors.some((e) => e.reason === 'newer-schema');
+      if (session.current !== s) return;
+      if (wrong) {
+        // Passphrase sbagliata o cambiata altrove: si smette di usarla e si chiede quella giusta.
+        session.current = null;
+        setMismatch(true);
+        setSt({ status: 'off', message: t('sy.wrongPass'), lastAt: null, report });
+        await clearSyncKey();
+        return;
+      }
       setSt({
         status: report.errors.length ? 'error' : 'idle',
-        message: wrong ? t('sy.wrongPass') : newer ? t('sy.newer') : report.errors.length ? t('sy.unreadable') : t('sy.synced'),
+        message: newer ? t('sy.newer') : report.errors.length ? t('sy.unreadable') : t('sy.synced'),
         lastAt: report.at,
         report,
       });
@@ -124,6 +148,30 @@ export function useSync(ledger: Ledger): SyncUi {
     return () => clearTimeout(t);
   }, [rev, st.status, ledger, run]);
 
+  // Con l'app aperta si controlla ogni minuto se altri dispositivi hanno scritto qualcosa.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void run();
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [run]);
+
+  // All'avvio si riprende da soli, se su questo dispositivo la chiave è ricordata.
+  useEffect(() => {
+    const saved = loadConfig();
+    if (!saved.enabled || saved.provider !== 'server' || lockRef.current?.enabled) return;
+    let alive = true;
+    void loadSyncKey().then((key) => {
+      if (!alive || !key || session.current) return;
+      const remote = new ServerRemote({ accessKey: saved.accessKey });
+      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(key)), auth: null, remote };
+      void run();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ledger, run]);
+
   // Al ritorno della rete o dell'attenzione dell'utente.
   useEffect(() => {
     const onOnline = () => void run();
@@ -138,23 +186,28 @@ export function useSync(ledger: Ledger): SyncUi {
     };
   }, [run]);
 
-  const connect = useCallback(
-    async (input: ConnectInput) => {
+  /** Prepara il server scelto; con una passphrase controlla subito che sia abbastanza lunga. */
+  const open = useCallback(
+    async (input: ConnectInput): Promise<{ remote: RemoteStore; auth: GisTokenProvider | null }> => {
       if (input.passphrase.length < 8) throw new Error(t('sy.passShort'));
-      let remote: RemoteStore;
-      let auth: GisTokenProvider | null = null;
       if (input.provider === 'server') {
         const key = input.siteLogin ? '' : input.accessKey.trim();
         if (!input.siteLogin && key.length < 32) throw new Error(t('sy.needKey'));
-        remote = new ServerRemote({ accessKey: key });
-      } else {
-        const id = input.clientId.trim();
-        if (!id) throw new Error(t('sy.needClientId'));
-        auth = new GisTokenProvider(id);
-        await auth.connect();
-        remote = new GoogleDriveRemote({ getToken: auth.getToken });
+        return { remote: new ServerRemote({ accessKey: key }), auth: null };
       }
-      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(input.passphrase)), auth };
+      const id = input.clientId.trim();
+      if (!id) throw new Error(t('sy.needClientId'));
+      const auth = new GisTokenProvider(id);
+      await auth.connect();
+      return { remote: new GoogleDriveRemote({ getToken: auth.getToken }), auth };
+    },
+    [t],
+  );
+
+  const start = useCallback(
+    async (input: ConnectInput, remote: RemoteStore, auth: GisTokenProvider | null) => {
+      const material = await passphraseMaterial(input.passphrase);
+      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(material)), auth, remote };
       const next: Config = {
         enabled: true,
         provider: input.provider,
@@ -163,20 +216,66 @@ export function useSync(ledger: Ledger): SyncUi {
       };
       setCfg(next);
       saveConfig(next);
+      setMismatch(false);
+      // Prima si salva la chiave: se la passphrase è sbagliata, run() la cancella.
+      if (input.provider === 'server' && !lockRef.current?.enabled) await saveSyncKey(material);
+      else await clearSyncKey();
+      ledger.forceResync();
       await run();
     },
-    [ledger, run, t, cfg],
+    [ledger, run, cfg],
+  );
+
+  const connect = useCallback(
+    async (input: ConnectInput) => {
+      const { remote, auth } = await open(input);
+      await start(input, remote, auth);
+    },
+    [open, start],
+  );
+
+  const wipe = async (remote: RemoteStore) => {
+    for (const f of await remote.list()) if (DEVICE_FILE.test(f.name)) await remote.remove(f.name);
+  };
+
+  const resetRemote = useCallback(
+    async (input: ConnectInput) => {
+      const { remote, auth } = await open(input);
+      await wipe(remote);
+      await start(input, remote, auth);
+    },
+    [open, start],
+  );
+
+  const changePassphrase = useCallback(
+    async (next: string) => {
+      const s = session.current;
+      if (!s || cfg.provider !== 'server') return;
+      if (next.length < 8) throw new Error(t('sy.passShort'));
+      // Prima si raccoglie tutto dagli altri dispositivi: se qualcosa non si legge, non si cancella nulla.
+      const report = await s.engine.sync();
+      if (report.errors.length) throw new Error(t('sy.unreadable'));
+      await wipe(s.remote);
+      await start({ provider: 'server', clientId: '', accessKey: cfg.accessKey, passphrase: next, siteLogin: !cfg.accessKey }, s.remote, null);
+    },
+    [cfg, start, t],
   );
 
   const disconnect = useCallback(async () => {
     const s = session.current;
     session.current = null;
+    await clearSyncKey();
     await s?.auth?.disconnect();
     const next = { ...cfg, enabled: false };
     setCfg(next);
     saveConfig(next);
+    setMismatch(false);
     setSt({ status: 'off', message: '', lastAt: null, report: null });
   }, [cfg]);
 
-  return { ...st, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect };
+  const forgetKey = useCallback(async () => {
+    await clearSyncKey();
+  }, []);
+
+  return { ...st, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect, mismatch, changePassphrase, resetRemote, forgetKey };
 }

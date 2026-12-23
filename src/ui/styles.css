@@ -203,3 +203,12 @@ svg.chart { width: 100%; height: auto; display: block; } svg.chart text { fill: 
 }
 input[type='file'] { padding: 8px; min-height: 58px; }
 input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px; border: 0; border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; font-weight: 700; padding: 0 16px; cursor: pointer; }
+
+/* Avvisi (nuova versione, backup), stato della sincronizzazione e spese frequenti */
+.notice{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:2px solid #ff6a00;border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.notice .actions{display:flex;gap:8px;flex-wrap:wrap}
+.syncline{text-align:right;margin:0 0 6px}
+.syncline button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;min-height:32px;opacity:.75}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:16px}
+.quick .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;text-align:left}
+.quick .btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

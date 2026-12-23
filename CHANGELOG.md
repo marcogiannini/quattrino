@@ -2,7 +2,20 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
-## [0.8.0] — 2026-12-22
+## [0.9.0] — 2026-12-23
+
+### Novità
+- La passphrase si scrive una volta per dispositivo: resta come chiave non estraibile e la sincronizzazione riparte da sola (non con il blocco locale attivo). Controllo automatico ogni minuto.
+- Cambio della passphrase dall'app; "Ricomincia da questo dispositivo" se la vecchia è persa.
+- Stato della sincronizzazione sempre visibile, avviso di nuova versione, promemoria del backup, invito a collegarsi su un dispositivo vuoto.
+- Con `RESEND_API_KEY`: codice via email sui dispositivi nuovi (poi ricordati per 90 giorni) e recupero della password. Senza il secret restano spenti.
+- Inserimento rapido delle spese frequenti, riepilogo del mese, confronto con l'anno precedente.
+
+### Note di sicurezza
+- Chi usa il browser sbloccato di un dispositivo collegato può sincronizzare senza conoscere la passphrase. "Disconnetti" o "Esci" fanno dimenticare la chiave.
+- Con il recupero attivo, chi controlla la casella email può cambiare la password del sito e cancellare i file sul server; per leggerli serve comunque la passphrase.
+
+ — 2026-12-22
 
 ### Novità
 - Con l'accesso al sito attivo, per sincronizzare basta la passphrase: la chiave del server non serve più (resta per i siti senza login). Di conseguenza chi conosce email e password può scaricare o cancellare i file cifrati, ma non leggerli senza passphrase.

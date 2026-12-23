@@ -12,7 +12,9 @@ import { SettingsScreen } from './screens/Settings';
 import { StatsScreen } from './screens/Stats';
 import { TransactionsScreen } from './screens/Transactions';
 import { TransactionSheet } from './TransactionSheet';
+import { isDesktopApp } from './desktop';
 import { useSync } from './useSync';
+import { useNewVersion } from './useNewVersion';
 
 type Tab = 'home' | 'tx' | 'stats' | 'budget' | 'settings';
 const TABS: { id: Tab; key: Key; icon: IconName }[] = [
@@ -64,7 +66,8 @@ function useAutoLock(ledger: Ledger, secure: SecureStorage | undefined): void {
 export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage }) {
   const rev = useSyncExternalStore(ledger.subscribe, () => ledger.revision, () => ledger.revision);
   const t = useT(ledger);
-  const sync = useSync(ledger);
+  const sync = useSync(ledger, secure);
+  const newVersion = useNewVersion();
   useRecurring(ledger, rev);
   useAutoLock(ledger, secure);
   const [tab, setTab] = useState<Tab>('home');
@@ -97,7 +100,15 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
 
   const edit = (tx: Transaction) => setSheet({ tx });
   const syncLabel =
-    sync.status === 'offline' ? t('app.sync.offline') : sync.status === 'syncing' ? t('app.sync.syncing') : sync.status === 'idle' ? t('app.sync.idle') : t('app.sync.check');
+    sync.status === 'off'
+      ? t('app.sync.stopped')
+      : sync.status === 'offline'
+        ? t('app.sync.offline')
+        : sync.status === 'syncing'
+          ? t('app.sync.syncing')
+          : sync.status === 'idle'
+            ? `${t('app.sync.idle')}${sync.lastAt ? ` · ${new Date(sync.lastAt).toLocaleTimeString(ledger.settings.locale, { hour: '2-digit', minute: '2-digit' })}` : ''}`
+            : t('app.sync.check');
 
   return (
     <div className="app">
@@ -107,13 +118,33 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
             {t('app.saveError')}
           </p>
         )}
-        {sync.status !== 'off' && (
-          <p className="muted small" role="status" style={{ textAlign: 'right', margin: '0 0 6px' }}>
-            <Icon name="cloud" size={14} /> {syncLabel}
+        {newVersion && (
+          <div className="notice" role="status">
+            <span>{t('app.newVersion', { v: newVersion })}</span>
+            <button className="btn sm primary" onClick={() => void ledger.flush().then(() => window.location.reload())}>{t('app.reload')}</button>
+          </div>
+        )}
+        {(sync.status !== 'off' || sync.wasEnabled) && (
+          <p className="syncline small">
+            <button type="button" onClick={() => setTab('settings')}>
+              <Icon name="cloud" size={14} /> {syncLabel}
+            </button>
           </p>
         )}
+        {tab === 'home' && sync.status === 'off' && !isDesktopApp() && ledger.transactions().length === 0 && (
+          <div className="notice">
+            <span>{t('app.otherDevice')}</span>
+            <button className="btn sm primary" onClick={() => setTab('settings')}>{t('app.otherDeviceGo')}</button>
+          </div>
+        )}
         {tab === 'home' && (
-          <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')} />
+          <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')}
+            onOpenBackup={() => {
+              setTab('settings');
+              setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
+            }}
+            onQuickAdded={(id) => setToast({ msg: t('app.added'), undo: () => ledger.deleteTransaction(id) })}
+          />
         )}
         {tab === 'tx' && <TransactionsScreen ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} />}
         {tab === 'stats' && <StatsScreen ledger={ledger} month={month} onMonth={setMonth} />}
