@@ -3,6 +3,7 @@ name = "quattrino"
 version = "0.6.0"
 description = "Quattrino — gestione delle spese personali"
 edition = "2021"
+license = "GPL-3.0-or-later"
 rust-version = "1.77"
 
 [lib]

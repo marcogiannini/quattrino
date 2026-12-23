@@ -2,6 +2,7 @@
   "name": "quattrino",
   "private": true,
   "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
   "description": "Gestione spese personali, offline-first, con sincronizzazione cifrata (Google Drive appDataFolder)",
   "type": "module",
   "scripts": {

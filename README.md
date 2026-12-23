@@ -4,6 +4,10 @@ App per le spese personali. Funziona nel browser (installabile sulla schermata H
 
 Versione attuale: **1.0.0** · [Novità](CHANGELOG.md)
 
+L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
+
+![Accesso, panoramica, movimenti e statistiche, con dati inventati](docs/img/schermate.png)
+
 ## Cosa fa
 
 - Entrate e uscite con categorie predefinite e personalizzate, metodo di pagamento e nota.
@@ -79,4 +83,4 @@ Il guscio desktop (Tauri 2, `src-tauri/`) è stato compilato e avviato su Linux 
 
 ## Licenza
 
-Non ne è stata scelta nessuna: il codice è leggibile ma resta "tutti i diritti riservati".
+Software libero: [GNU General Public License](LICENSE), versione 3 o successiva. Le licenze dei componenti di terze parti sono in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
