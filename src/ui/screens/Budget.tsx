@@ -3,6 +3,7 @@ import type { Ledger } from '../../core/ledger';
 import { centsToInput, parseAmountToCents } from '../../core/money';
 import { budgetStatuses, type BudgetStatus } from '../../core/stats';
 import type { TFn } from '../../i18n';
+import { GoalsPanel } from './Goals';
 import { CategoryIcon, Icon, MonthNav, categoryLabel, categoryName, errorText, money, useT } from '../common';
 
 const COLOR = { ok: 'var(--text)', warning: 'var(--accent)', over: 'var(--accent)' } as const;
@@ -116,6 +117,8 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={target === ''}>{t('bu.saveBtn')}</button>
       </form>
+
+      <GoalsPanel ledger={ledger} />
     </>
   );
 }

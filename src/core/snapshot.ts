@@ -3,6 +3,10 @@ import { parseHlc } from './hlc';
 import { MAX_CENTS } from './money';
 import {
   SCHEMA_VERSION,
+  TABLES,
+  type Account,
+  type Goal,
+  type Transfer,
   type Budget,
   type Category,
   type CategoryKind,
@@ -75,10 +79,22 @@ const pay = (r: Record<string, unknown>): { payment?: PaymentMethod } => {
   return isPaymentMethod(r.payment) ? { payment: r.payment } : bad('Metodo di pagamento non valido');
 };
 
+const ref = <K extends string>(r: Record<string, unknown>, k: K): { [P in K]?: string } => {
+  const v = r[k];
+  if (v === undefined) return {};
+  return (typeof v === 'string' && ID_RE.test(v) ? { [k]: v } : bad(`Riferimento non valido: ${k}`)) as { [P in K]?: string };
+};
+const signed = (x: unknown, what: string): number =>
+  typeof x === 'number' && Number.isSafeInteger(x) && Math.abs(x) <= MAX_CENTS ? x : bad(`Importo non valido: ${what}`);
+const day = (x: unknown, what: string): string => {
+  const d = str(x, what, 10);
+  return isValidISODate(d) ? d : bad(`Data non valida: ${what}`);
+};
+
 export function parseSnapshot(x: unknown): Snapshot {
   if (!isObj(x)) return bad('Snapshot non valido');
-  // Gli schemi 1 (app 0.1.x, senza ricorrenze) e 2 (0.2/0.3, senza metodi di pagamento) sono accettati.
-  if (x.schema !== SCHEMA_VERSION && x.schema !== 1 && x.schema !== 2) {
+  // Sono accettati anche gli schemi 1 (senza ricorrenze), 2 (senza metodi di pagamento) e 3 (senza conti).
+  if (x.schema !== SCHEMA_VERSION && x.schema !== 1 && x.schema !== 2 && x.schema !== 3) {
     if (typeof x.schema === 'number' && x.schema > SCHEMA_VERSION) {
       throw new SnapshotError('newer-schema', 'I dati provengono da una versione più recente dell’app.');
     }
@@ -100,6 +116,8 @@ export function parseSnapshot(x: unknown): Snapshot {
       updatedAt: hlc(r.updatedAt, 'updatedAt'),
       ...(r.recurringId === undefined ? {} : { recurringId: str(r.recurringId, 'recurringId', 100) }),
       ...pay(r),
+      ...ref(r, 'accountId'),
+      ...ref(r, 'receiptId'),
       ...tomb(r),
     };
   });
@@ -157,9 +175,43 @@ export function parseSnapshot(x: unknown): Snapshot {
             endDate,
             updatedAt: hlc(r.updatedAt, 'updatedAt'),
             ...pay(r),
+            ...ref(r, 'accountId'),
             ...tomb(r),
           };
         });
+
+  const newer = x.schema === SCHEMA_VERSION;
+  const accounts = !newer && x.accounts === undefined ? {} : table<Account>(x.accounts, 'accounts', (id, r) => ({
+    id,
+    name: str(r.name, 'name', 60),
+    openingCents: signed(r.openingCents, 'openingCents'),
+    since: day(r.since, 'since'),
+    updatedAt: hlc(r.updatedAt, 'updatedAt'),
+    ...tomb(r),
+  }));
+  const transfers = !newer && x.transfers === undefined ? {} : table<Transfer>(x.transfers, 'transfers', (id, r) => ({
+    id,
+    fromId: str(r.fromId, 'fromId', 100),
+    toId: str(r.toId, 'toId', 100),
+    amountCents: cents(r.amountCents, 'amountCents'),
+    date: day(r.date, 'date'),
+    note: str(r.note ?? '', 'note', 500),
+    updatedAt: hlc(r.updatedAt, 'updatedAt'),
+    ...tomb(r),
+  }));
+  const goals = !newer && x.goals === undefined ? {} : table<Goal>(x.goals, 'goals', (id, r) => {
+    const saved = signed(r.savedCents, 'savedCents');
+    if (saved < 0) bad('Importo accantonato non valido');
+    return {
+      id,
+      name: str(r.name, 'name', 60),
+      targetCents: cents(r.targetCents, 'targetCents'),
+      savedCents: saved,
+      dueDate: r.dueDate === null || r.dueDate === undefined ? null : day(r.dueDate, 'dueDate'),
+      updatedAt: hlc(r.updatedAt, 'updatedAt'),
+      ...tomb(r),
+    };
+  });
 
   const s = x.settings;
   if (!isObj(s)) return bad('Impostazioni non valide');
@@ -173,13 +225,14 @@ export function parseSnapshot(x: unknown): Snapshot {
   }
   const settings: Settings = { currency, locale, updatedAt: hlc(s.updatedAt, 'settings.updatedAt') };
 
-  return { schema: SCHEMA_VERSION, transactions, categories, budgets, recurring, settings };
+  return { schema: SCHEMA_VERSION, transactions, categories, budgets, recurring, accounts, transfers, goals, settings };
 }
 
 /** Timestamp massimo presente nello snapshot (per far avanzare l'orologio locale). */
 export function maxSnapshotHlc(s: Snapshot): Hlc {
   let best = s.settings.updatedAt;
-  for (const t of [s.transactions, s.categories, s.budgets, s.recurring]) {
+  for (const name of TABLES) {
+    const t: Record<string, { updatedAt: Hlc }> = s[name];
     for (const r of Object.values(t)) if (r.updatedAt > best) best = r.updatedAt;
   }
   return best;

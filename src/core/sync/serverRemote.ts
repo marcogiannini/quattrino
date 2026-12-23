@@ -18,10 +18,10 @@ export class ServerRemote implements RemoteStore {
     this.base = (opts.baseUrl ?? '').replace(/\/+$/, '');
   }
 
-  private async call(path: string, init: RequestInit = {}): Promise<Response> {
+  private async call(path: string, init: RequestInit = {}, root = 'files'): Promise<Response> {
     let res: Response;
     try {
-      res = await this.f(`${this.base}/api/files${path}`, {
+      res = await this.f(`${this.base}/api/${root}${path}`, {
         ...init,
         cache: 'no-store',
         // Il cookie di accesso al sito deve viaggiare con la richiesta.
@@ -50,6 +50,13 @@ export class ServerRemote implements RemoteStore {
   }
   async write(name: string, data: Uint8Array): Promise<void> {
     await this.call(`/${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: data as BodyInit });
+  }
+  async copies(): Promise<{ day: string; name: string }[]> {
+    const body = (await (await this.call('', {}, 'history')).json()) as { copies?: { day: string; name: string }[] };
+    return body.copies ?? [];
+  }
+  async readCopy(day: string, name: string): Promise<Uint8Array> {
+    return new Uint8Array(await (await this.call(`/${encodeURIComponent(day)}/${encodeURIComponent(name)}`, {}, 'history')).arrayBuffer());
   }
   async remove(name: string): Promise<void> {
     await this.call(`/${encodeURIComponent(name)}`, { method: 'DELETE' });

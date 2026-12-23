@@ -1,4 +1,4 @@
-import type { AnyRecord, ConflictEntry, Hlc, Snapshot, Stamped, TableName } from './types';
+import { TABLES, type AnyRecord, type ConflictEntry, type Hlc, type Snapshot, type Stamped, type TableName } from './types';
 
 /**
  * Unione di due snapshot: "last-writer-wins" per record, ordinato da HLC.
@@ -70,21 +70,14 @@ export interface MergeResult {
 
 export function mergeSnapshots(local: Snapshot, remote: Snapshot, lastSyncHlc: Hlc): MergeResult {
   const conflicts: ConflictEntry[] = [];
-  const tx = mergeTable('transactions', local.transactions, remote.transactions, lastSyncHlc, conflicts);
-  const cat = mergeTable('categories', local.categories, remote.categories, lastSyncHlc, conflicts);
-  const bud = mergeTable('budgets', local.budgets, remote.budgets, lastSyncHlc, conflicts);
-  const rec = mergeTable('recurring', local.recurring, remote.recurring, lastSyncHlc, conflicts);
+  const out = { schema: local.schema } as Snapshot;
+  let changed = false;
+  for (const name of TABLES) {
+    const m = mergeTable<AnyRecord>(name, local[name] as Record<string, AnyRecord>, remote[name] as Record<string, AnyRecord>, lastSyncHlc, conflicts);
+    (out[name] as Record<string, AnyRecord>) = m.merged;
+    changed ||= m.changed;
+  }
   const settingsRemoteWins = remote.settings.updatedAt > local.settings.updatedAt;
-  return {
-    snapshot: {
-      schema: local.schema,
-      transactions: tx.merged,
-      categories: cat.merged,
-      budgets: bud.merged,
-      recurring: rec.merged,
-      settings: settingsRemoteWins ? remote.settings : local.settings,
-    },
-    conflicts,
-    changedLocal: tx.changed || cat.changed || bud.changed || rec.changed || settingsRemoteWins,
-  };
+  out.settings = settingsRemoteWins ? remote.settings : local.settings;
+  return { snapshot: out, conflicts, changedLocal: changed || settingsRemoteWins };
 }

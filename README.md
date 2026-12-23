@@ -2,7 +2,7 @@
 
 App per le spese personali. Funziona nel browser (installabile sulla schermata Home) e si può ospitare gratis su Cloudflare Pages, con accesso tramite email e password e gli stessi dati su ogni telefono e computer.
 
-Versione attuale: **1.0.0** · [Novità](CHANGELOG.md)
+Versione attuale: **1.1.0** · [Novità](CHANGELOG.md)
 
 L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
 
@@ -17,6 +17,12 @@ L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si 
 - Entrate e uscite con categorie predefinite e personalizzate, metodo di pagamento e nota.
 - Inserimento rapido delle spese ripetute; spese ricorrenti settimanali, mensili o annuali.
 - Budget mensili, generali o per categoria.
+- Conti (contanti, banca, carta) con il loro saldo, e giroconti che non contano come spesa.
+- Scadenze dei prossimi 30 giorni, con quanto resta tolte le spese ricorrenti.
+- Obiettivi di risparmio, con la cifra da mettere da parte ogni mese.
+- Foto dello scontrino allegata al movimento (sui siti con accesso).
+- Scorciatoia "Nuova spesa" tenendo premuta l'icona dell'app, sui sistemi che la supportano (Android; di norma non iPhone).
+- Copie giornaliere sul server, da ripristinare in caso di errore.
 - Statistiche, riepilogo del mese e confronto con l'anno precedente.
 - Importazione da CSV ed Excel (`.xlsx`) con anteprima e controllo dei doppioni.
 - Backup e ripristino su file (anche cifrato) ed esportazione CSV.
@@ -37,6 +43,12 @@ Con l'accesso al sito attivo non c'è nulla da configurare: dopo il login i dati
 
 **Sul server i dati non sono cifrati con una chiave dell'utente**: li protegge l'accesso al sito. Chi conosce le credenziali o entra nell'account Cloudflare può leggerli.
 
+### Copie giornaliere
+Prima della prima modifica di ogni giorno il server mette da parte la versione precedente del file di ciascun dispositivo, per 30 giorni. Da Impostazioni si ripristina una copia (e il ripristino si può annullare finché l'app resta aperta). Il ripristino vale per tutti i dispositivi. Le date sono in ora UTC.
+
+### Scontrini
+Le foto vengono ridotte a JPEG (al massimo 600 KB) e salvate sul server a parte, fino a 5000. Senza rete restano sul dispositivo e partono dopo. **Non sono incluse nei backup su file né nel CSV**, e togliere una foto da un movimento non la cancella dal server (serve ai ripristini).
+
 ### Accesso
 - Email e password; la password è conservata solo come hash PBKDF2-SHA256.
 - Sessione di 30 giorni; blocco di 15 minuti dopo 5 tentativi falliti dallo stesso indirizzo.
@@ -50,7 +62,7 @@ Su un sito senza accesso configurato la sincronizzazione va collegata a mano e *
 Su Cloudflare Pages, collegato a questo repository:
 
 1. Comando di build `npm run build`, cartella `dist`, variabile `NODE_VERSION=22`.
-2. Crea un database D1, la tabella `files` e collegalo con il nome `DB`:
+2. Crea un database D1, la tabella `files` e collegalo con il nome `DB` (le tabelle per copie e scontrini si creano da sole):
    ```sql
    CREATE TABLE files (name TEXT PRIMARY KEY, data BLOB NOT NULL, version INTEGER NOT NULL);
    ```
@@ -81,9 +93,8 @@ npm run dev       # http://localhost:5173
 - `server/` e `functions/`: accesso e API per Cloudflare
 - `tests/`: test (Vitest)
 
-## App desktop e mobile
-
-Il guscio desktop (Tauri 2, `src-tauri/`) è stato compilato e avviato su Linux con le prime versioni; Windows e macOS non sono stati provati. Non si sincronizza con il server. Non c'è un'app mobile nativa: su telefono si installa la web app (vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store).
+## Telefono e computer
+Si usa la web app, da installare sulla schermata Home o dal browser. Non ci sono app native; l'app desktop sperimentale delle versioni precedenti è stata rimossa (resta nello storico di Git). Vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store.
 
 ## Licenza
 

@@ -69,6 +69,9 @@ export function seedSnapshot(locale = 'it-IT'): Snapshot {
     categories: Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [c.id, { ...c }])),
     budgets: {},
     recurring: {},
+    accounts: {},
+    transfers: {},
+    goals: {},
     settings: { currency: 'EUR', locale, updatedAt: SEED_HLC },
   };
 }

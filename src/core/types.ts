@@ -4,7 +4,7 @@
  * Gli importi sono interi in centesimi: niente numeri in virgola mobile.
  */
 
-export const SCHEMA_VERSION = 3 as const;
+export const SCHEMA_VERSION = 4 as const;
 
 export type Hlc = string;
 export type TxType = 'income' | 'expense';
@@ -36,6 +36,35 @@ export interface Transaction extends Stamped {
   recurringId?: string;
   /** Metodo di pagamento (facoltativo: i movimenti senza indicazione restano validi). */
   payment?: PaymentMethod;
+  /** Conto su cui è avvenuto il movimento (facoltativo). */
+  accountId?: string;
+  /** Foto dello scontrino conservata a parte (vedi storage/receipts.ts). */
+  receiptId?: string;
+}
+
+/** Conto (contanti, banca, carta). Il saldo parte da `openingCents` alla data `since`. */
+export interface Account extends Stamped {
+  name: string;
+  /** Può essere zero o negativo. */
+  openingCents: number;
+  since: string;
+}
+
+/** Giroconto: sposta denaro tra due conti, non è né entrata né uscita. */
+export interface Transfer extends Stamped {
+  fromId: string;
+  toId: string;
+  amountCents: number;
+  date: string;
+  note: string;
+}
+
+/** Obiettivo di risparmio. */
+export interface Goal extends Stamped {
+  name: string;
+  targetCents: number;
+  savedCents: number;
+  dueDate: string | null;
 }
 
 export type Frequency = 'weekly' | 'monthly' | 'yearly';
@@ -56,6 +85,7 @@ export interface RecurringRule extends Stamped {
   /** Ultima data utile (inclusa), oppure null = senza scadenza. */
   endDate: string | null;
   payment?: PaymentMethod;
+  accountId?: string;
 }
 
 export interface Category extends Stamped {
@@ -89,11 +119,16 @@ export interface Snapshot {
   budgets: Record<string, Budget>;
   /** Novità dello schema 2: regole di ricorrenza. */
   recurring: Record<string, RecurringRule>;
+  /** Novità dello schema 4: conti, giroconti e obiettivi. */
+  accounts: Record<string, Account>;
+  transfers: Record<string, Transfer>;
+  goals: Record<string, Goal>;
   settings: Settings;
 }
 
-export type TableName = 'transactions' | 'categories' | 'budgets' | 'recurring';
-export type AnyRecord = Transaction | Category | Budget | RecurringRule;
+export type TableName = 'transactions' | 'categories' | 'budgets' | 'recurring' | 'accounts' | 'transfers' | 'goals';
+export const TABLES: readonly TableName[] = ['transactions', 'categories', 'budgets', 'recurring', 'accounts', 'transfers', 'goals'];
+export type AnyRecord = Transaction | Category | Budget | RecurringRule | Account | Transfer | Goal;
 
 export interface ConflictEntry {
   table: TableName;

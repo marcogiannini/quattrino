@@ -146,7 +146,7 @@ describe('parseSnapshot (dati non fidati)', () => {
 
   it('distingue una versione di schema più recente', () => {
     const raw = ok();
-    raw.schema = 4;
+    raw.schema = 5;
     try {
       parseSnapshot(raw);
       expect.unreachable();

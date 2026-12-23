@@ -7,17 +7,24 @@ import { centsToInput, parseAmountToCents } from '../core/money';
 import type { PaymentMethod, Transaction, TxType } from '../core/types';
 import { Icon, Sheet, errorText, useT } from './common';
 import { CategoryPicker, PaymentPicker } from './pickers';
+import { ReceiptField } from './Receipt';
+import { AccountSelect } from './screens/Accounts';
 
 export function TransactionSheet({
   ledger,
   tx,
   onClose,
   onDeleted,
+  direct,
+  keepLocal,
 }: {
   ledger: Ledger;
   tx?: Transaction;
   onClose: () => void;
   onDeleted: (id: string) => void;
+  /** Sito con accesso: si possono allegare foto. */
+  direct: boolean;
+  keepLocal: boolean;
 }) {
   const t = useT(ledger);
   const [type, setType] = useState<TxType>(tx?.type ?? 'expense');
@@ -27,6 +34,13 @@ export function TransactionSheet({
   // Per un movimento nuovo si propone l'ultimo metodo usato: di solito si paga sempre allo stesso modo.
   const [payment, setPayment] = useState<PaymentMethod | undefined>(tx ? tx.payment : ledger.transactions()[0]?.payment);
   const [error, setError] = useState('');
+  // Come per il metodo di pagamento, si ripropone l'ultimo conto usato.
+  const [accountId, setAccountId] = useState(() => {
+    const last = tx ? tx.accountId : ledger.transactions().find((x) => x.accountId)?.accountId;
+    return last && ledger.account(last) ? last : '';
+  });
+  const [receiptId, setReceiptId] = useState(tx?.receiptId);
+  const [uploading, setUploading] = useState(false);
 
   const options = useMemo(() => {
     // Le più usate per prime (poi l'ordine predefinito, poi quelle create dall'utente): la scelta più frequente è già a portata di dito.
@@ -49,7 +63,7 @@ export function TransactionSheet({
     const cents = parseAmountToCents(amount);
     if (cents === null) return setError(t('sheet.amountInvalid'));
     try {
-      const data = { type, amountCents: cents, categoryId: effectiveCategory, date, note, payment };
+      const data = { type, amountCents: cents, categoryId: effectiveCategory, date, note, payment, accountId: accountId || undefined, receiptId };
       if (tx) ledger.updateTransaction(tx.id, data);
       else ledger.addTransaction(data);
       onClose();
@@ -72,6 +86,7 @@ export function TransactionSheet({
         </label>
         <CategoryPicker options={options} value={effectiveCategory} onChange={setCategoryId} t={t} label={t('sheet.category')} />
         <PaymentPicker value={payment} onChange={setPayment} t={t} />
+        <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         <div className="field">
           <label htmlFor="tx-date" className="field-label">{t('sheet.date')}</label>
           <div className="row">
@@ -84,6 +99,7 @@ export function TransactionSheet({
           {t('sheet.note')}
           <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
+        {direct && <ReceiptField ledger={ledger} id={receiptId} keepLocal={keepLocal} onChange={setReceiptId} onBusy={setUploading} />}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">
           {tx ? (
@@ -103,7 +119,7 @@ export function TransactionSheet({
           )}
           <div className="row">
             <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button type="submit" className="btn primary">{t('common.save')}</button>
+            <button type="submit" className="btn primary" disabled={uploading}>{t('common.save')}</button>
           </div>
         </div>
       </form>

@@ -26,6 +26,9 @@ export async function exportBackup(snapshot: Snapshot, opts: BackupOptions = {})
     categories: activeOnly(snapshot.categories),
     budgets: activeOnly(snapshot.budgets),
     recurring: activeOnly(snapshot.recurring),
+    accounts: activeOnly(snapshot.accounts),
+    transfers: activeOnly(snapshot.transfers),
+    goals: activeOnly(snapshot.goals),
   };
   const payload = utf8.enc(
     JSON.stringify({ app: 'quattrino', format: 1, exportedAt: (opts.now?.() ?? new Date()).toISOString(), snapshot: clean }),

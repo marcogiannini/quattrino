@@ -12,7 +12,6 @@ import { SettingsScreen } from './screens/Settings';
 import { StatsScreen } from './screens/Stats';
 import { TransactionsScreen } from './screens/Transactions';
 import { TransactionSheet } from './TransactionSheet';
-import { isDesktopApp } from './desktop';
 import { useSync } from './useSync';
 import { useNewVersion } from './useNewVersion';
 
@@ -85,6 +84,15 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
     document.documentElement.lang = ledger.settings.locale.slice(0, 2);
   }, [ledger.settings.locale]);
 
+  // Scorciatoia sull'icona dell'app (manifest): apre subito un nuovo movimento.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('new')) return;
+    setSheet({});
+    url.searchParams.delete('new');
+    window.history.replaceState(null, '', url);
+  }, []);
+
   // Scorciatoia da tastiera: "n" apre un nuovo movimento (se non si sta già scrivendo da qualche parte).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,7 +139,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
             </button>
           </p>
         )}
-        {tab === 'home' && sync.status === 'off' && !sync.direct && !isDesktopApp() && ledger.transactions().length === 0 && (
+        {tab === 'home' && sync.status === 'off' && !sync.direct && ledger.transactions().length === 0 && (
           <div className="notice">
             <span>{t('app.otherDevice')}</span>
             <button className="btn sm primary" onClick={() => setTab('settings')}>{t('app.otherDeviceGo')}</button>
@@ -142,6 +150,10 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
             onOpenBackup={() => {
               setTab('settings');
               setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
+            }}
+            onOpenAccounts={() => {
+              setTab('settings');
+              setTimeout(() => document.getElementById('accounts')?.scrollIntoView({ block: 'start' }), 50);
             }}
             onQuickAdded={(id) => setToast({ msg: t('app.added'), undo: () => ledger.deleteTransaction(id) })}
           />
@@ -172,6 +184,8 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
         <TransactionSheet
           ledger={ledger}
           tx={sheet.tx}
+          direct={sync.direct}
+          keepLocal={!secure?.enabled}
           onClose={() => setSheet(null)}
           onDeleted={(id) => setToast({ msg: t('app.deleted'), undo: () => ledger.restoreTransaction(id) })}
         />

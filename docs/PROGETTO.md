@@ -1,5 +1,7 @@
 # Quattrino — progetto dell'app per le spese personali
 
+> Documento delle prime fasi. Dalla 1.1.0 l’app desktop (Tauri) è stata rimossa: i riferimenti che seguono sono storici.
+
 Documento di progetto. Per installare e provare il codice vedi `README.md`.
 
 ## 0. Ipotesi e decisioni principali

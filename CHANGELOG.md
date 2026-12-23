@@ -2,6 +2,18 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.1.0] — 2026-12-23
+
+### Novità
+- Copie giornaliere sul server per 30 giorni, con ripristino dall'app.
+- Conti con saldo e giroconti; scadenze dei prossimi 30 giorni; obiettivi di risparmio.
+- Foto dello scontrino (sui siti con accesso).
+- Scorciatoia "Nuova spesa" sull'icona dell'app.
+
+### Cambiamenti
+- Schema dati 4: **tutti i dispositivi vanno aggiornati**; uno rimasto alla 1.0.0 non legge i dati nuovi finché non si ricarica.
+- Rimossa l'app desktop (Tauri).
+
 ## [1.0.0] — 2026-12-23
 
 ### Cambiamenti

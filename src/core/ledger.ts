@@ -10,6 +10,9 @@ import { maxSnapshotHlc } from './snapshot';
 import {
   SCHEMA_VERSION,
   ValidationError,
+  type Account,
+  type Goal,
+  type Transfer,
   type AnyRecord,
   type Budget,
   type Category,
@@ -39,6 +42,8 @@ export interface NewTransaction {
   date: string;
   note?: string;
   payment?: PaymentMethod;
+  accountId?: string;
+  receiptId?: string;
 }
 export interface NewRecurring {
   type: TxType;
@@ -49,10 +54,11 @@ export interface NewRecurring {
   startDate: string;
   endDate?: string | null;
   payment?: PaymentMethod;
+  accountId?: string;
 }
-export type RecurringPatch = Partial<Pick<RecurringRule, 'amountCents' | 'categoryId' | 'note' | 'endDate' | 'payment'>>;
+export type RecurringPatch = Partial<Pick<RecurringRule, 'amountCents' | 'categoryId' | 'note' | 'endDate' | 'payment' | 'accountId'>>;
 
-export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amountCents' | 'categoryId' | 'date' | 'note' | 'payment'>>;
+export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amountCents' | 'categoryId' | 'date' | 'note' | 'payment' | 'accountId' | 'receiptId'>>;
 
 const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -85,9 +91,19 @@ export class Ledger {
       }
       if (v < SCHEMA_VERSION) {
         // 1 -> 2: tabella delle ricorrenze (vuota). 2 -> 3: metodi di pagamento (campo facoltativo)
-        // e nuove categorie predefinite. Nessun dato esistente cambia.
+        // e nuove categorie predefinite. 3 -> 4: conti, giroconti e obiettivi (vuoti). Nessun dato esistente cambia.
         const old = state.snapshot as unknown as Snapshot;
-        state = { ...state, snapshot: { ...old, schema: SCHEMA_VERSION, recurring: v < 2 ? {} : old.recurring } };
+        state = {
+          ...state,
+          snapshot: {
+            ...old,
+            schema: SCHEMA_VERSION,
+            recurring: v < 2 ? {} : old.recurring,
+            accounts: old.accounts ?? {},
+            transfers: old.transfers ?? {},
+            goals: old.goals ?? {},
+          },
+        };
         migrated = true;
       }
       // Idempotente: aggiunge le categorie predefinite che mancano (anche dopo un ripristino da backup vecchio).
@@ -187,6 +203,7 @@ export class Ledger {
       createdAt: now,
       updatedAt: now,
       ...this.cleanPayment(input.payment),
+      ...this.cleanRefs(input),
     };
     return this.put('transactions', rec);
   }
@@ -195,8 +212,10 @@ export class Ledger {
     const old = this.activeTx(id);
     const next = { ...old, ...patch };
     this.checkTx(next, old);
-    const { payment: _drop, ...rest } = old;
+    const { payment: _drop, accountId: _a, receiptId: _r, ...rest } = old;
     void _drop;
+    void _a;
+    void _r;
     return this.put('transactions', {
       ...rest,
       type: next.type,
@@ -206,6 +225,7 @@ export class Ledger {
       note: this.cleanNote(next.note),
       updatedAt: this.clock.tick(),
       ...this.cleanPayment(next.payment),
+      ...this.cleanRefs(next),
     });
   }
 
@@ -285,6 +305,85 @@ export class Ledger {
     this.put('budgets', { ...old, deleted: true, updatedAt: this.clock.tick() });
   }
 
+  // ----------------------------------------------- conti, giroconti, obiettivi
+
+  accounts(): Account[] {
+    return Object.values(this.state.snapshot.accounts)
+      .filter((a) => !a.deleted)
+      .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  }
+
+  account(id: string): Account | undefined {
+    const a = this.rec<Account>('accounts', id);
+    return a && !a.deleted ? a : undefined;
+  }
+
+  saveAccount(input: { id?: string; name: string; openingCents: number; since: string }): Account {
+    const name = input.name.trim();
+    if (name.length < 1 || name.length > 40) throw new ValidationError('name', 'Il nome del conto deve avere da 1 a 40 caratteri.');
+    if (!Number.isInteger(input.openingCents) || Math.abs(input.openingCents) > MAX_CENTS) throw new ValidationError('amount', 'Importo non valido.');
+    if (!isValidISODate(input.since)) throw new ValidationError('date', 'Data non valida.');
+    const id = input.id ?? `acc-${newId()}`;
+    return this.put('accounts', { id, name, openingCents: input.openingCents, since: input.since, updatedAt: this.clock.tick() });
+  }
+
+  /** I movimenti restano: semplicemente non hanno più un conto visibile. */
+  deleteAccount(id: string): void {
+    const old = this.account(id);
+    if (!old) throw new ValidationError('not-found', 'Conto non trovato.');
+    this.put('accounts', { ...old, deleted: true, updatedAt: this.clock.tick() });
+  }
+
+  transfers(): Transfer[] {
+    return Object.values(this.state.snapshot.transfers)
+      .filter((x) => !x.deleted)
+      .sort((a, b) => (a.date === b.date ? (a.updatedAt < b.updatedAt ? 1 : -1) : a.date < b.date ? 1 : -1));
+  }
+
+  addTransfer(input: { fromId: string; toId: string; amountCents: number; date: string; note?: string }): Transfer {
+    if (!this.account(input.fromId) || !this.account(input.toId)) throw new ValidationError('account', 'Conto inesistente.');
+    if (input.fromId === input.toId) throw new ValidationError('account', 'Scegli due conti diversi.');
+    if (!Number.isInteger(input.amountCents) || input.amountCents <= 0 || input.amountCents > MAX_CENTS) throw new ValidationError('amount', 'Importo non valido.');
+    if (!isValidISODate(input.date)) throw new ValidationError('date', 'Data non valida.');
+    return this.put('transfers', {
+      id: `tr-${newId()}`,
+      fromId: input.fromId,
+      toId: input.toId,
+      amountCents: input.amountCents,
+      date: input.date,
+      note: this.cleanNote(input.note),
+      updatedAt: this.clock.tick(),
+    });
+  }
+
+  deleteTransfer(id: string): void {
+    const old = this.rec<Transfer>('transfers', id);
+    if (!old || old.deleted) throw new ValidationError('not-found', 'Giroconto non trovato.');
+    this.put('transfers', { ...old, deleted: true, updatedAt: this.clock.tick() });
+  }
+
+  goals(): Goal[] {
+    return Object.values(this.state.snapshot.goals)
+      .filter((g) => !g.deleted)
+      .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.name.localeCompare(b.name, 'it'));
+  }
+
+  saveGoal(input: { id?: string; name: string; targetCents: number; savedCents: number; dueDate: string | null }): Goal {
+    const name = input.name.trim();
+    if (name.length < 1 || name.length > 40) throw new ValidationError('name', 'Il nome dell’obiettivo deve avere da 1 a 40 caratteri.');
+    if (!Number.isInteger(input.targetCents) || input.targetCents <= 0 || input.targetCents > MAX_CENTS) throw new ValidationError('amount', 'Importo non valido.');
+    if (!Number.isInteger(input.savedCents) || input.savedCents < 0 || input.savedCents > MAX_CENTS) throw new ValidationError('amount', 'Importo non valido.');
+    if (input.dueDate !== null && !isValidISODate(input.dueDate)) throw new ValidationError('date', 'Data non valida.');
+    const id = input.id ?? `goal-${newId()}`;
+    return this.put('goals', { id, name, targetCents: input.targetCents, savedCents: input.savedCents, dueDate: input.dueDate, updatedAt: this.clock.tick() });
+  }
+
+  deleteGoal(id: string): void {
+    const old = this.rec<Goal>('goals', id);
+    if (!old || old.deleted) throw new ValidationError('not-found', 'Obiettivo non trovato.');
+    this.put('goals', { ...old, deleted: true, updatedAt: this.clock.tick() });
+  }
+
   // ------------------------------------------------------------ ricorrenze
 
   addRecurring(input: NewRecurring): RecurringRule {
@@ -301,6 +400,7 @@ export class Ledger {
       endDate,
       updatedAt: this.clock.tick(),
       ...this.cleanPayment(input.payment),
+      ...this.cleanRefs({ accountId: input.accountId }),
     };
     this.put('recurring', rule);
     return rule;
@@ -311,8 +411,9 @@ export class Ledger {
     if (!old || old.deleted) throw new ValidationError('not-found', 'Ricorrenza non trovata.');
     const next = { ...old, ...patch };
     this.checkRule(next, next.endDate, old);
-    const { payment: _drop, ...rest } = old;
+    const { payment: _drop, accountId: _a, ...rest } = old;
     void _drop;
+    void _a;
     return this.put('recurring', {
       ...rest,
       amountCents: next.amountCents,
@@ -321,6 +422,7 @@ export class Ledger {
       endDate: next.endDate,
       updatedAt: this.clock.tick(),
       ...this.cleanPayment(next.payment),
+      ...this.cleanRefs({ accountId: next.accountId }),
     });
   }
 
@@ -357,6 +459,7 @@ export class Ledger {
           updatedAt: stamp,
           recurringId: rule.id,
           ...(rule.payment ? { payment: rule.payment } : {}),
+          ...(rule.accountId && this.account(rule.accountId) ? { accountId: rule.accountId } : {}),
         };
         count += 1;
       }
@@ -496,6 +599,9 @@ export class Ledger {
       categories: restamp(cur.categories, incoming.categories),
       budgets: restamp(cur.budgets, incoming.budgets),
       recurring: restamp(cur.recurring, incoming.recurring),
+      accounts: restamp(cur.accounts, incoming.accounts),
+      transfers: restamp(cur.transfers, incoming.transfers),
+      goals: restamp(cur.goals, incoming.goals),
       settings: { ...incoming.settings, updatedAt: this.clock.tick() },
     };
     this.state.conflictLog = [];
@@ -539,6 +645,10 @@ export class Ledger {
     if (p === undefined || p === null) return {};
     if (!isPaymentMethod(p)) throw new ValidationError('payment', 'Metodo di pagamento non valido.');
     return { payment: p };
+  }
+
+  private cleanRefs(x: { accountId?: string; receiptId?: string }): { accountId?: string; receiptId?: string } {
+    return { ...(x.accountId ? { accountId: x.accountId } : {}), ...(x.receiptId ? { receiptId: x.receiptId } : {}) };
   }
 
   private checkTx(t: { type: TxType; amountCents: number; categoryId: string; date: string }, existing?: Transaction): void {

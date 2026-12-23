@@ -142,6 +142,7 @@ export interface FrequentExpense {
   amountCents: number;
   note: string;
   payment?: PaymentMethod;
+  accountId?: string;
   count: number;
 }
 
@@ -152,8 +153,8 @@ export function frequentExpenses(txs: readonly Transaction[], today: string, day
   for (const t of txs) {
     // Le ricorrenze si creano da sole: non vanno riproposte a mano.
     if (t.type !== 'expense' || t.recurringId || !inRange(t, since, today)) continue;
-    const key = JSON.stringify([t.categoryId, t.amountCents, t.note, t.payment ?? null]);
-    const e = acc.get(key) ?? { categoryId: t.categoryId, amountCents: t.amountCents, note: t.note, ...(t.payment ? { payment: t.payment } : {}), count: 0 };
+    const key = JSON.stringify([t.categoryId, t.amountCents, t.note, t.payment ?? null, t.accountId ?? null]);
+    const e = acc.get(key) ?? { categoryId: t.categoryId, amountCents: t.amountCents, note: t.note, ...(t.payment ? { payment: t.payment } : {}), ...(t.accountId ? { accountId: t.accountId } : {}), count: 0 };
     e.count += 1;
     acc.set(key, e);
   }

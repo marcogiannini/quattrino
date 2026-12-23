@@ -26,7 +26,7 @@ const noSync = {
   direct: false, mismatch: false,
   changePassphrase: async () => {},
   resetRemote: async () => {},
-  forgetKey: async () => {},
+  listCopies: async () => [], readCopy: async () => { throw new Error('x'); }, forgetKey: async () => {},
 };
 
 async function filledLedger() {

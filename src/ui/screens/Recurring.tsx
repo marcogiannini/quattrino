@@ -7,7 +7,8 @@ import { nextOccurrence, occurrenceDates } from '../../core/recurring';
 import type { Frequency, PaymentMethod, RecurringRule, TxType } from '../../core/types';
 import { CategoryDot, Sheet, categoryName, errorText, money, useT } from '../common';
 import { CategoryPicker, PaymentPicker, paymentName } from '../pickers';
-import { confirmAction } from '../desktop';
+import { AccountSelect } from './Accounts';
+import { confirmAction } from '../files';
 
 const FREQS: Frequency[] = ['weekly', 'monthly', 'yearly'];
 
@@ -21,6 +22,7 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
   const [end, setEnd] = useState(rule?.endDate ?? '');
   const [payment, setPayment] = useState<PaymentMethod | undefined>(rule?.payment);
   const [error, setError] = useState('');
+  const [accountId, setAccountId] = useState(rule?.accountId ?? '');
 
   const options = useMemo(() => {
     const order = new Map(DEFAULT_CATEGORIES.map((c, i) => [c.id, i]));
@@ -43,8 +45,8 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
     const cents = parseAmountToCents(amount);
     if (cents === null) return setError(t('sheet.amountInvalid'));
     try {
-      if (rule) ledger.updateRecurring(rule.id, { amountCents: cents, categoryId: effective, note, endDate: end || null, payment });
-      else ledger.addRecurring({ type, amountCents: cents, categoryId: effective, note, frequency, startDate: start, endDate: end || null, payment });
+      if (rule) ledger.updateRecurring(rule.id, { amountCents: cents, categoryId: effective, note, endDate: end || null, payment, accountId: accountId || undefined });
+      else ledger.addRecurring({ type, amountCents: cents, categoryId: effective, note, frequency, startDate: start, endDate: end || null, payment, accountId: accountId || undefined });
       onClose();
     } catch (err) {
       setError(errorText(err, ledger));
@@ -64,6 +66,7 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
         </label>
         <CategoryPicker options={options} value={effective} onChange={setCategoryId} t={t} label={t('sheet.category')} />
         <PaymentPicker value={payment} onChange={setPayment} t={t} />
+        <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         <label>
           {t('rc.freq')}
           <select value={frequency} disabled={!!rule} onChange={(e) => setFrequency(e.target.value as Frequency)}>

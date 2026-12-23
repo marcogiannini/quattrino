@@ -9,7 +9,10 @@ import { GoogleDriveRemote } from '../core/sync/googleDrive';
 import { SyncError, type RemoteStore } from '../core/sync/remote';
 import { ServerRemote } from '../core/sync/serverRemote';
 import { errorText, useT } from './common';
-import { isDesktopApp } from './desktop';
+import { flushReceipts } from '../storage/receipts';
+import { parseSnapshot } from '../core/snapshot';
+import { utf8 } from '../core/crypto';
+import type { Snapshot } from '../core/types';
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'offline' | 'needs-auth' | 'error';
 
@@ -36,6 +39,9 @@ export interface SyncUi {
   /** Dimentica la chiave ricordata (per esempio quando si attiva il blocco locale). */
   forgetKey(): Promise<void>;
   syncNow(): Promise<void>;
+  /** Copie giornaliere conservate dal server personale. */
+  listCopies(): Promise<{ day: string; name: string }[]>;
+  readCopy(day: string, name: string): Promise<Snapshot>;
   disconnect(): Promise<void>;
 }
 
@@ -107,7 +113,7 @@ function saveConfig(c: Config): void {
   }
 }
 
-type Session = { engine: SyncEngine; auth: GisTokenProvider | null; remote: RemoteStore };
+type Session = { engine: SyncEngine; auth: GisTokenProvider | null; remote: RemoteStore; codec: Codec };
 const DEVICE_FILE = /^snap-[0-9a-f]{8}\.quattrino$/;
 
 /**
@@ -143,6 +149,8 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
       const wrong = report.errors.some((e) => e.reason === 'wrong-passphrase');
       const newer = report.errors.some((e) => e.reason === 'newer-schema');
       if (session.current !== s) return;
+      // Le foto rimaste in attesa partono quando il server risponde.
+      if (s.codec === plainCodec) void flushReceipts().catch(() => undefined);
       if (wrong) {
         // Passphrase sbagliata o cambiata altrove: si smette di usarla e si chiede quella giusta.
         session.current = null;
@@ -185,11 +193,11 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
 
   // All'avvio: su un sito con accesso si usa subito il server; altrimenti si riprende con la chiave ricordata.
   useEffect(() => {
-    if (typeof window === 'undefined' || isDesktopApp()) return;
+    if (typeof window === 'undefined') return;
     let alive = true;
     const attach = (accessKey: string, codec: Codec) => {
       const remote = new ServerRemote({ accessKey });
-      session.current = { engine: new SyncEngine(ledger, remote, codec), auth: null, remote };
+      session.current = { engine: new SyncEngine(ledger, remote, codec), auth: null, remote, codec };
     };
     void (async () => {
       const site = await siteHasLogin();
@@ -251,7 +259,8 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
   const start = useCallback(
     async (input: ConnectInput, remote: RemoteStore, auth: GisTokenProvider | null) => {
       const material = await passphraseMaterial(input.passphrase);
-      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(material)), auth, remote };
+      const codec = new PassphraseCipher(material);
+      session.current = { engine: new SyncEngine(ledger, remote, codec), auth, remote, codec };
       const next: Config = {
         enabled: true,
         provider: input.provider,
@@ -321,5 +330,16 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
     await clearSyncKey();
   }, []);
 
-  return { ...st, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect, mismatch, changePassphrase, resetRemote, forgetKey, direct };
+  const listCopies = useCallback(async () => {
+    const s = session.current;
+    return s?.remote instanceof ServerRemote ? s.remote.copies() : [];
+  }, []);
+  const readCopy = useCallback(async (day: string, name: string) => {
+    const s = session.current;
+    if (!(s?.remote instanceof ServerRemote)) throw new Error(t('hi.unavailable'));
+    const doc = JSON.parse(utf8.dec(await s.codec.decrypt(await s.remote.readCopy(day, name)))) as { snapshot?: unknown };
+    return parseSnapshot(doc.snapshot);
+  }, [t]);
+
+  return { ...st, listCopies, readCopy, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect, mismatch, changePassphrase, resetRemote, forgetKey, direct };
 }

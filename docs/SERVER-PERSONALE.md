@@ -29,4 +29,3 @@ I passaggi sul pannello Cloudflare seguono la documentazione ufficiale di Pages 
 - Protegge: lettura dei dati da parte di chi accede al server o al database; modifica non autorizzata (serve la chiave); il file cifrato è autenticato (AES-GCM), quindi alterazioni vengono rilevate.
 - Non protegge: chi ha la chiave **e** la passphrase; un dispositivo compromesso; la perdita della passphrase. La chiave di accesso è salvata nel browser del dispositivo (non la passphrase, che va reinserita a ogni apertura).
 - Il server non limita i tentativi sulla chiave: per questo deve essere casuale e lunga (192 bit se generata dall'app). Per più difesa puoi aggiungere regole di rate limiting o Cloudflare Access davanti a `/api/*` (non provato).
-- App desktop: per ora la sincronizzazione col server è disponibile nella versione web/PWA.

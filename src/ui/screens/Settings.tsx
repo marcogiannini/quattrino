@@ -7,7 +7,9 @@ import { CategoryIcon, categoryName, errorText, useT } from '../common';
 import { ImportPanel } from './ImportPanel';
 import { RecurringPanel } from './Recurring';
 import { markBackup } from '../reminders';
-import { confirmAction, isDesktopApp, saveFile } from '../desktop';
+import { confirmAction, saveFile } from '../files';
+import { AccountsPanel } from './Accounts';
+import { HistoryPanel } from './History';
 import type { SyncProvider, SyncUi } from '../useSync';
 import { getTheme, setTheme, type Theme } from '../theme';
 import type { SecureStorage } from '../../storage/secureStorage';
@@ -86,16 +88,6 @@ function Categories({ ledger }: { ledger: Ledger }) {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
       </form>
-    </div>
-  );
-}
-
-function DesktopSyncNotice({ ledger }: { ledger: Ledger }) {
-  const t = useT(ledger);
-  return (
-    <div className="card">
-      <h2>{t('se.sync')}</h2>
-      <p className="muted small">{t('se.desktopSync')}</p>
     </div>
   );
 }
@@ -278,8 +270,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
   const doExport = async () => {
     try {
       const bytes = await exportBackup(ledger.getSnapshot(), { passphrase: pass || undefined });
-      const r = await saveFile(`quattrino-backup-${stamp()}.${pass ? 'quattrino' : 'json'}`, bytes as BlobPart, 'application/octet-stream');
-      if (r === 'cancelled') return;
+      await saveFile(`quattrino-backup-${stamp()}.${pass ? 'quattrino' : 'json'}`, bytes as BlobPart, 'application/octet-stream');
       markBackup();
       setMsg({ ok: true, text: pass ? t('bk.savedEnc') : t('bk.savedPlain') });
     } catch (e) {
@@ -289,8 +280,8 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
 
   const doCsv = async () => {
     try {
-      const r = await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.csv`, transactionsToCsv(ledger.transactions(), ledger.categories(), t), 'text/csv;charset=utf-8');
-      if (r === 'saved') setMsg({ ok: true, text: t('bk.csvSaved') });
+      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.csv`, transactionsToCsv(ledger.transactions(), ledger.categories(), t), 'text/csv;charset=utf-8');
+      setMsg({ ok: true, text: t('bk.csvSaved') });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e, ledger) });
     }
@@ -497,11 +488,13 @@ export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync:
         </label>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      {!isDesktopApp() && <AccountPanel ledger={ledger} sync={sync} />}
+      <AccountPanel ledger={ledger} sync={sync} />
       {secure && <SecurityPanel ledger={ledger} secure={secure} sync={sync} />}
+      <AccountsPanel ledger={ledger} />
       <RecurringPanel ledger={ledger} />
       <Categories ledger={ledger} />
-      {isDesktopApp() ? <DesktopSyncNotice ledger={ledger} /> : <SyncPanel ledger={ledger} sync={sync} />}
+      <SyncPanel ledger={ledger} sync={sync} />
+      <HistoryPanel ledger={ledger} sync={sync} />
       <BackupPanel ledger={ledger} />
       <ImportPanel ledger={ledger} />
       <p className="muted small">{t('se.footer', { version: __APP_VERSION__, id: ledger.deviceId })}</p>
