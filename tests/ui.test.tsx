@@ -23,7 +23,7 @@ const noSync = {
   connect: async () => {},
   syncNow: async () => {},
   disconnect: async () => {},
-  mismatch: false,
+  direct: false, mismatch: false,
   changePassphrase: async () => {},
   resetRemote: async () => {},
   forgetKey: async () => {},

@@ -161,6 +161,38 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
     }
   };
 
+  const conflicts = state.conflictLog.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <h3>{t('sy.conflicts')}</h3>
+          <p className="muted small">{t('sy.conflictsHelp')}</p>
+          <ul className="list">
+            {state.conflictLog.map((c, i) => (
+              <li key={`${c.table}-${c.id}-${c.detectedAt}`}>
+                <span className="grow small">{t(`sy.t.${c.table}`)} · {t(`sy.won.${c.winner}`)}</span>
+                <button className="btn" onClick={() => ledger.restoreConflict(i)}>{t('sy.restoreOther')}</button>
+                <button className="btn" onClick={() => ledger.dismissConflict(i)}>{t('sy.ignore')}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+
+  if (sync.direct) {
+    return (
+      <div className="card">
+        <h2>{t('sy.directTitle')}</h2>
+        <p className="muted small">{t('sy.directIntro')}</p>
+        <p role="status">
+          <strong>{sync.status === 'idle' && !state.dirty ? t('app.sync.saved') : sync.message || t('sy.running')}</strong>
+          {sync.lastAt && <span className="muted small"> · {t('sy.lastUpdate', { time: new Date(sync.lastAt).toLocaleTimeString(ledger.settings.locale) })}</span>}
+        </p>
+        {state.dirty && <p className="muted small">{t('sy.pending')}</p>}
+        <button className="btn" type="button" disabled={sync.status === 'syncing'} onClick={() => void sync.syncNow()}>{t('sy.directNow')}</button>
+        {conflicts}
+      </div>
+    );
+  }
+
   return (
     <div className="card">
       <h2>{t('sy.title')}</h2>
@@ -231,21 +263,7 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
           {!sync.mismatch && provider === 'server' && <p className="muted small">{t('sy.remember')}</p>}
         </form>
       )}
-      {state.conflictLog.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <h3>{t('sy.conflicts')}</h3>
-          <p className="muted small">{t('sy.conflictsHelp')}</p>
-          <ul className="list">
-            {state.conflictLog.map((c, i) => (
-              <li key={`${c.table}-${c.id}-${c.detectedAt}`}>
-                <span className="grow small">{t(`sy.t.${c.table}`)} · {t(`sy.won.${c.winner}`)}</span>
-                <button className="btn" onClick={() => ledger.restoreConflict(i)}>{t('sy.restoreOther')}</button>
-                <button className="btn" onClick={() => ledger.dismissConflict(i)}>{t('sy.ignore')}</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {conflicts}
     </div>
   );
 }
@@ -348,6 +366,7 @@ function AccountPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
     try {
       const r = await fetch('/__auth/logout', { method: 'POST', credentials: 'same-origin' });
       if (!r.ok) throw new Error('logout');
+      await sync.syncNow();
       await sync.disconnect();
       await ledger.flush();
       window.location.replace('/');

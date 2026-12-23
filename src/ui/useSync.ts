@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { PassphraseCipher, passphraseMaterial } from '../core/crypto';
 import { clearSyncKey, loadSyncKey, saveSyncKey } from '../storage/syncKey';
 import type { Ledger } from '../core/ledger';
-import { SyncEngine, type SyncReport } from '../core/sync/engine';
+import { SyncEngine, type Codec, type SyncReport } from '../core/sync/engine';
+import { plainCodec } from '../core/sync/plainCodec';
 import { GisTokenProvider } from '../core/sync/googleAuth';
 import { GoogleDriveRemote } from '../core/sync/googleDrive';
 import { SyncError, type RemoteStore } from '../core/sync/remote';
 import { ServerRemote } from '../core/sync/serverRemote';
 import { errorText, useT } from './common';
+import { isDesktopApp } from './desktop';
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'offline' | 'needs-auth' | 'error';
 
@@ -22,6 +24,8 @@ export interface SyncUi {
   accessKey: string;
   /** In passato l'utente ha attivato la sync su questo dispositivo, ma la sessione va ripresa. */
   wasEnabled: boolean;
+  /** Sito con accesso: i dati vanno direttamente sul server, senza configurare nulla. */
+  direct: boolean;
   /** La passphrase inserita non apre i dati già presenti sul server. */
   mismatch: boolean;
   connect(input: ConnectInput): Promise<void>;
@@ -36,6 +40,28 @@ export interface SyncUi {
 }
 
 const KEY = 'quattrino.sync.v1';
+const DIRECT_KEY = 'quattrino.direct';
+
+/** Il sito ha l'accesso con email e password? Senza rete vale l'ultima risposta ricevuta. */
+async function siteHasLogin(): Promise<boolean> {
+  try {
+    const r = await fetch('/__auth/status', { cache: 'no-store', credentials: 'same-origin' });
+    const j = r.ok && (r.headers.get('Content-Type') ?? '').includes('json') ? ((await r.json()) as { enabled?: boolean }) : null;
+    const on = j?.enabled === true;
+    if (on) localStorage.setItem(DIRECT_KEY, '1');
+    else localStorage.removeItem(DIRECT_KEY);
+    return on;
+  } catch {
+    return readDirect();
+  }
+}
+function readDirect(): boolean {
+  try {
+    return localStorage.getItem(DIRECT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 export type SyncProvider = 'server' | 'google';
 interface Config {
   enabled: boolean;
@@ -98,6 +124,7 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
   const [cfg, setCfg] = useState(loadConfig);
   const session = useRef<Session | null>(null);
   const [mismatch, setMismatch] = useState(false);
+  const [direct, setDirect] = useState(readDirect);
   const lockRef = useRef(lock);
   lockRef.current = lock;
   const [st, setSt] = useState<Pick<SyncUi, 'status' | 'message' | 'lastAt' | 'report'>>({
@@ -144,7 +171,7 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
   useEffect(() => {
     if (!session.current || !ledger.getState().dirty) return;
     if (st.status !== 'idle') return;
-    const t = setTimeout(() => void run(), 4000);
+    const t = setTimeout(() => void run(), 1000);
     return () => clearTimeout(t);
   }, [rev, st.status, ledger, run]);
 
@@ -156,17 +183,33 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
     return () => clearInterval(timer);
   }, [run]);
 
-  // All'avvio si riprende da soli, se su questo dispositivo la chiave è ricordata.
+  // All'avvio: su un sito con accesso si usa subito il server; altrimenti si riprende con la chiave ricordata.
   useEffect(() => {
-    const saved = loadConfig();
-    if (!saved.enabled || saved.provider !== 'server' || lockRef.current?.enabled) return;
+    if (typeof window === 'undefined' || isDesktopApp()) return;
     let alive = true;
-    void loadSyncKey().then((key) => {
+    const attach = (accessKey: string, codec: Codec) => {
+      const remote = new ServerRemote({ accessKey });
+      session.current = { engine: new SyncEngine(ledger, remote, codec), auth: null, remote };
+    };
+    void (async () => {
+      const site = await siteHasLogin();
+      if (!alive) return;
+      setDirect(site);
+      if (site) {
+        await clearSyncKey();
+        if (!alive) return;
+        attach('', plainCodec);
+        ledger.forceResync();
+        await run();
+        return;
+      }
+      const saved = loadConfig();
+      if (!saved.enabled || saved.provider !== 'server' || lockRef.current?.enabled) return;
+      const key = await loadSyncKey();
       if (!alive || !key || session.current) return;
-      const remote = new ServerRemote({ accessKey: saved.accessKey });
-      session.current = { engine: new SyncEngine(ledger, remote, new PassphraseCipher(key)), auth: null, remote };
-      void run();
-    });
+      attach(saved.accessKey, new PassphraseCipher(key));
+      await run();
+    })();
     return () => {
       alive = false;
     };
@@ -175,8 +218,9 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
   // Al ritorno della rete o dell'attenzione dell'utente.
   useEffect(() => {
     const onOnline = () => void run();
+    // Anche quando si lascia l'app: ciò che è in attesa parte subito.
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void run();
+      if (document.visibilityState === 'visible' || ledger.getState().dirty) void run();
     };
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
@@ -184,7 +228,7 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [run]);
+  }, [run, ledger]);
 
   /** Prepara il server scelto; con una passphrase controlla subito che sia abbastanza lunga. */
   const open = useCallback(
@@ -277,5 +321,5 @@ export function useSync(ledger: Ledger, lock?: { readonly enabled: boolean }): S
     await clearSyncKey();
   }, []);
 
-  return { ...st, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect, mismatch, changePassphrase, resetRemote, forgetKey };
+  return { ...st, clientId: cfg.clientId, provider: cfg.provider, accessKey: cfg.accessKey, wasEnabled: cfg.enabled, connect, syncNow: run, disconnect, mismatch, changePassphrase, resetRemote, forgetKey, direct };
 }

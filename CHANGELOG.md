@@ -2,7 +2,15 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
-## [0.9.0] — 2026-12-23
+## [1.0.0] — 2026-12-23
+
+### Cambiamenti
+- Sui siti con accesso i dati si salvano direttamente sul server: nessuna passphrase e nessun collegamento da fare. Restano disponibili senza rete e partono appena torna.
+- **Sicurezza:** sul server i dati non sono più cifrati con una passphrase (solo compressi). Chi accede al sito o all'account Cloudflare può leggerli.
+- I file cifrati delle versioni precedenti restano sul server, ignorati; ogni dispositivo ripubblica i propri dati alla prima apertura.
+- Senza accesso al sito, e con Google Drive, la cifratura con passphrase resta com'era.
+
+ — 2026-12-23
 
 ### Novità
 - La passphrase si scrive una volta per dispositivo: resta come chiave non estraibile e la sincronizzazione riparte da sola (non con il blocco locale attivo). Controllo automatico ogni minuto.

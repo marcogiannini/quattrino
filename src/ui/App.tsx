@@ -107,7 +107,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
         : sync.status === 'syncing'
           ? t('app.sync.syncing')
           : sync.status === 'idle'
-            ? `${t('app.sync.idle')}${sync.lastAt ? ` · ${new Date(sync.lastAt).toLocaleTimeString(ledger.settings.locale, { hour: '2-digit', minute: '2-digit' })}` : ''}`
+            ? `${t(sync.direct ? 'app.sync.saved' : 'app.sync.idle')}${sync.lastAt ? ` · ${new Date(sync.lastAt).toLocaleTimeString(ledger.settings.locale, { hour: '2-digit', minute: '2-digit' })}` : ''}`
             : t('app.sync.check');
 
   return (
@@ -124,14 +124,14 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
             <button className="btn sm primary" onClick={() => void ledger.flush().then(() => window.location.reload())}>{t('app.reload')}</button>
           </div>
         )}
-        {(sync.status !== 'off' || sync.wasEnabled) && (
+        {(sync.status !== 'off' || (sync.wasEnabled && !sync.direct)) && (
           <p className="syncline small">
             <button type="button" onClick={() => setTab('settings')}>
               <Icon name="cloud" size={14} /> {syncLabel}
             </button>
           </p>
         )}
-        {tab === 'home' && sync.status === 'off' && !isDesktopApp() && ledger.transactions().length === 0 && (
+        {tab === 'home' && sync.status === 'off' && !sync.direct && !isDesktopApp() && ledger.transactions().length === 0 && (
           <div className="notice">
             <span>{t('app.otherDevice')}</span>
             <button className="btn sm primary" onClick={() => setTab('settings')}>{t('app.otherDeviceGo')}</button>

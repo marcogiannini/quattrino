@@ -22,6 +22,10 @@ export function detectLocale(language: string | undefined = typeof navigator ===
 const it = {
   'app.newVersion': 'È disponibile la versione {v}.',
   'app.reload': 'Ricarica',
+  'app.sync.saved': 'Salvato sul server',
+  'sy.directTitle': 'Dati sul server',
+  'sy.directIntro': 'Quello che scrivi viene salvato sul tuo server e lo ritrovi su ogni dispositivo dopo l’accesso. Senza rete resta sul dispositivo e parte appena torna. I dati non sono cifrati con una tua passphrase: li protegge l’accesso al sito.',
+  'sy.directNow': 'Aggiorna ora',
   'app.otherDevice': 'Hai già dei dati su un altro dispositivo? Collega la sincronizzazione con la tua passphrase.',
   'app.otherDeviceGo': 'Collega',
   'app.added': 'Spesa aggiunta.',
@@ -388,6 +392,10 @@ export type Key = keyof typeof it;
 const en: Record<Key, string> = {
   'app.newVersion': 'Version {v} is available.',
   'app.reload': 'Reload',
+  'app.sync.saved': 'Saved on server',
+  'sy.directTitle': 'Data on the server',
+  'sy.directIntro': 'What you enter is saved on your server and you find it on every device after signing in. Offline it stays on the device and is sent when the network is back. Data is not encrypted with a passphrase of yours: the site sign-in protects it.',
+  'sy.directNow': 'Refresh now',
   'app.otherDevice': 'Already have data on another device? Connect sync with your passphrase.',
   'app.otherDeviceGo': 'Connect',
   'app.added': 'Expense added.',

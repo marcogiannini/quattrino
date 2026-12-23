@@ -1,7 +1,14 @@
-import { CryptoError, utf8, type PassphraseCipher } from '../crypto';
+import { CryptoError, utf8 } from '../crypto';
 import type { Ledger } from '../ledger';
 import { parseSnapshot, SnapshotError } from '../snapshot';
+import { EncryptedFileError } from './plainCodec';
 import type { RemoteStore } from './remote';
+
+/** Come si trasformano i byte prima di lasciarli al deposito remoto (cifratura, o solo compressione). */
+export interface Codec {
+  encrypt(plain: Uint8Array): Promise<Uint8Array>;
+  decrypt(blob: Uint8Array): Promise<Uint8Array>;
+}
 
 /**
  * Sincronizzazione "un file per dispositivo".
@@ -38,7 +45,7 @@ export class SyncEngine {
   constructor(
     private readonly ledger: Ledger,
     private readonly remote: RemoteStore,
-    private readonly cipher: PassphraseCipher,
+    private readonly cipher: Codec,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -73,6 +80,8 @@ export class SyncEngine {
         versions[f.name] = f.version;
         downloaded += 1;
       } catch (e) {
+        // Resta sul server, non si tocca: il dispositivo che l'ha scritto lo sostituirà alla prima apertura.
+        if (e instanceof EncryptedFileError) continue;
         errors.push({ file: f.name, reason: classify(e) });
       }
     }
