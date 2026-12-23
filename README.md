@@ -96,6 +96,12 @@ npm run dev       # http://localhost:5173
 ## Telefono e computer
 Si usa la web app, da installare sulla schermata Home o dal browser. Non ci sono app native; l'app desktop sperimentale delle versioni precedenti è stata rimossa (resta nello storico di Git). Vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store.
 
+## Sostieni il progetto
+
+Se Quattrino ti è utile, puoi offrirmi un caffè su Ko-fi.
+
+[![Sostienimi su Ko-fi](https://img.shields.io/badge/Ko--fi-Offrimi%20un%20caff%C3%A8-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/marcosbox)
+
 ## Licenza
 
 Software libero: [GNU General Public License](LICENSE), versione 3 o successiva. Le licenze dei componenti di terze parti sono in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
