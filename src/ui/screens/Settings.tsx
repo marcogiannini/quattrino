@@ -10,6 +10,7 @@ import { markBackup } from '../reminders';
 import { confirmAction, saveFile } from '../files';
 import { AccountsPanel } from './Accounts';
 import { HistoryPanel } from './History';
+import { DuplicatesPanel } from './Duplicates';
 import type { SyncProvider, SyncUi } from '../useSync';
 import { getTheme, setTheme, type Theme } from '../theme';
 import type { SecureStorage } from '../../storage/secureStorage';
@@ -496,6 +497,7 @@ export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync:
       <SyncPanel ledger={ledger} sync={sync} />
       <HistoryPanel ledger={ledger} sync={sync} />
       <BackupPanel ledger={ledger} />
+      <DuplicatesPanel ledger={ledger} />
       <ImportPanel ledger={ledger} />
       <p className="muted small">{t('se.footer', { version: __APP_VERSION__, id: ledger.deviceId })}</p>
     </>

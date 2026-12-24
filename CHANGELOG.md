@@ -2,6 +2,10 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## 1.2.0 — 2026-12-24
+
+- Impostazioni → Doppioni: trova i movimenti identici e cancella solo quelli confermati.
+
 ## [1.1.1] — 2026-12-23
 
 ### Correzioni
