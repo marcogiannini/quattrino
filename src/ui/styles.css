@@ -223,3 +223,5 @@ input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px;
 .tutorial p { margin: 10px 0; }
 .tutorial > p:first-of-type { min-height: 5.5em; }
 .tutorial .row.between { margin-top: 12px; }
+
+.card a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }

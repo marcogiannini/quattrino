@@ -499,6 +499,11 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: L
       <BackupPanel ledger={ledger} />
       <DuplicatesPanel ledger={ledger} />
       <ImportPanel ledger={ledger} />
+      <div className="card">
+        <h2>{t('an.title')}</h2>
+        <p>{t('an.text')}</p>
+        <p><a href="https://github.com/marcogiannini/quattrino#quattrino-per-android" target="_blank" rel="noopener noreferrer">{t('an.link')}</a></p>
+      </div>
       {onTutorial && <button type="button" className="btn" onClick={onTutorial}>{t('tut.again')}</button>}
       <p className="muted small">{t('se.footer', { version: __APP_VERSION__, id: ledger.deviceId })}</p>
     </>
