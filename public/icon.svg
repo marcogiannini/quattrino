@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Quattrino">
-  <rect width="512" height="512" rx="112" fill="#000"/>
-  <rect x="120" y="270" width="64" height="122" rx="14" fill="#fff" opacity=".45"/>
-  <rect x="224" y="196" width="64" height="196" rx="14" fill="#fff" opacity=".8"/>
-  <rect x="328" y="120" width="64" height="272" rx="14" fill="#ff6a00"/>
+  <rect width="512" height="512" rx="112" fill="#ff6a00"/>
+  <circle cx="242" cy="242" r="128" fill="none" stroke="#000" stroke-width="66"/>
+  <path d="M242 114 A128 128 0 0 1 370 242" fill="none" stroke="#fff" stroke-width="66"/>
+  <path d="M291 291 L393 393" stroke="#000" stroke-width="66" stroke-linecap="round"/>
 </svg>

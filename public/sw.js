@@ -1,7 +1,7 @@
 /* Service worker minimale: l'app resta apribile offline dopo la prima visita.
  * Strategia "rete prima, cache come ripiego" solo per le risorse della propria origine:
  * le chiamate verso Google (altra origine) non vengono mai intercettate né messe in cache. */
-const CACHE = 'quattrino-shell-v2';
+const CACHE = 'quattrino-shell-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 

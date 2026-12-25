@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.4.3] — 2026-12-25
+
+### Modificato
+
+- Nuova icona: la Q a grafico su sfondo arancione.
+
 ## [1.4.2] — 2026-12-25
 
 ### Novità
