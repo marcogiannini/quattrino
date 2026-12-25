@@ -12,6 +12,19 @@ L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si 
 
 *Accesso, panoramica, movimenti e statistiche, con dati inventati.*
 
+## Quattrino per Android
+
+È la versione di Quattrino come **app nativa per Android**: stesse funzioni e stesso aspetto della web app, nelle stesse cinque lingue. Funziona senza account e tiene i dati sul telefono; se vuoi, li sincronizza con il tuo Google Drive oppure con la web app installata sul tuo server.
+
+**Dove scaricarla:** sul Google Play Store, per ora in **prova chiusa**, riservata a chi è nell’elenco dei tester.
+
+1. Scrivi a [info@marcosbox.com](mailto:info@marcosbox.com) indicando l’indirizzo Google che usi sul telefono.
+2. Dopo essere stato aggiunto, [aderisci al test](https://play.google.com/apps/testing/com.marcosbox.quattrino) e installa l’app dal Play Store.
+
+Il codice è in [marcogiannini/quattrino-android](https://github.com/marcogiannini/quattrino-android).
+
+*Quattrino is also a native Android app, currently in closed testing on Google Play: write to info@marcosbox.com to join.*
+
 ## Cosa fa
 
 - Entrate e uscite con categorie predefinite e personalizzate, metodo di pagamento e nota.
@@ -94,7 +107,7 @@ npm run dev       # http://localhost:5173
 - `tests/`: test (Vitest)
 
 ## Telefono e computer
-Si usa la web app, da installare sulla schermata Home o dal browser. Per Android c’è anche l’[app nativa](https://github.com/marcogiannini/quattrino-android), in prova sul Play Store; l’app desktop sperimentale delle versioni precedenti è stata rimossa (resta nello storico di Git). Vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store.
+Si usa la web app, da installare sulla schermata Home o dal browser. Per Android c’è anche l’[app nativa](#quattrino-per-android); l’app desktop sperimentale delle versioni precedenti è stata rimossa (resta nello storico di Git). Vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store.
 
 Per installare la web app su un proprio server c’è una guida in cinque lingue: [Italiano](docs/INSTALLAZIONE.md) · [English](docs/INSTALLAZIONE.en.md) · [Français](docs/INSTALLAZIONE.fr.md) · [Español](docs/INSTALLAZIONE.es.md) · [Deutsch](docs/INSTALLAZIONE.de.md).
 
