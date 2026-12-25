@@ -14,7 +14,7 @@ L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si 
 
 ## Quattrino per Android
 
-È la versione di Quattrino come **app nativa per Android**: stesse funzioni e stesso aspetto della web app, nelle stesse cinque lingue. Funziona senza account e tiene i dati sul telefono; se vuoi, li sincronizza con il tuo Google Drive oppure con la web app installata sul tuo server.
+È la versione di Quattrino come **app nativa per Android**: stesse funzioni e stesso aspetto della web app, nelle stesse cinque lingue. Funziona senza account e tiene i dati sul telefono; se vuoi, li sincronizza con la web app installata sul tuo server. La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti.
 
 **Dove scaricarla:** sul Google Play Store, per ora in **prova chiusa**, riservata a chi è nell’elenco dei tester.
 
