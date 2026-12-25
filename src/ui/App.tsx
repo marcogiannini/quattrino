@@ -14,6 +14,7 @@ import { TransactionsScreen } from './screens/Transactions';
 import { TransactionSheet } from './TransactionSheet';
 import { useSync } from './useSync';
 import { useNewVersion } from './useNewVersion';
+import { Tutorial, tutorialWanted } from './Tutorial';
 
 type Tab = 'home' | 'tx' | 'stats' | 'budget' | 'settings';
 const TABS: { id: Tab; key: Key; icon: IconName }[] = [
@@ -72,6 +73,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   const [tab, setTab] = useState<Tab>('home');
   const [month, setMonth] = useState(() => monthOf(todayISO()));
   const [sheet, setSheet] = useState<{ tx?: Transaction } | null>(null);
+  const [tutorial, setTutorial] = useState(() => tutorialWanted(ledger));
   const [toast, setToast] = useState<{ msg: string; undo: () => void } | null>(null);
 
   useEffect(() => {
@@ -161,7 +163,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
         {tab === 'tx' && <TransactionsScreen ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} />}
         {tab === 'stats' && <StatsScreen ledger={ledger} month={month} onMonth={setMonth} />}
         {tab === 'budget' && <BudgetScreen ledger={ledger} month={month} onMonth={setMonth} />}
-        {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} secure={secure} />}
+        {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} secure={secure} onTutorial={() => setTutorial(true)} />}
       </main>
 
       <button className="fab" aria-label={t('app.add')} onClick={() => setSheet({})}><Icon name="plus" size={28} strokeWidth={2.5} /></button>
@@ -179,6 +181,8 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
           </button>
         ))}
       </nav>
+
+      {tutorial && !sheet && <Tutorial ledger={ledger} onClose={() => setTutorial(false)} />}
 
       {sheet && (
         <TransactionSheet

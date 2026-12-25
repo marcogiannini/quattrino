@@ -451,7 +451,7 @@ function SecurityPanel({ ledger, secure, sync }: { ledger: Ledger; secure: Secur
   );
 }
 
-export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync: SyncUi; secure?: SecureStorage }) {
+export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: Ledger; sync: SyncUi; secure?: SecureStorage; onTutorial?: () => void }) {
   const t = useT(ledger);
   const [error, setError] = useState('');
   const update = (patch: { currency?: string; locale?: string }) => {
@@ -499,6 +499,7 @@ export function SettingsScreen({ ledger, sync, secure }: { ledger: Ledger; sync:
       <BackupPanel ledger={ledger} />
       <DuplicatesPanel ledger={ledger} />
       <ImportPanel ledger={ledger} />
+      {onTutorial && <button type="button" className="btn" onClick={onTutorial}>{t('tut.again')}</button>}
       <p className="muted small">{t('se.footer', { version: __APP_VERSION__, id: ledger.deviceId })}</p>
     </>
   );

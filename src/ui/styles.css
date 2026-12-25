@@ -181,9 +181,9 @@ svg.chart { width: 100%; height: auto; display: block; } svg.chart text { fill: 
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .6); z-index: 40; display: grid; align-items: end; justify-items: center; }
 .sheet { width: min(640px, 100%); max-height: 94dvh; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
 .sheet h2 { margin-bottom: 14px; }
-@media (min-width: 900px) { .catgrid { max-height: none; } .backdrop { align-items: center; } .sheet { border-radius: 22px; max-height: 90dvh; padding: 28px; } }
+@media (min-width: 900px) { .backdrop { align-items: center; } .sheet { border-radius: 22px; max-height: 90dvh; padding: 28px; } }
 .amount input { font-size: 2.4rem; font-weight: 800; font-stretch: 75%; min-height: 72px; letter-spacing: -.01em; }
-.catgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 300px; overflow: auto; padding: 2px; }
+.catgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 2px; }
 @media (min-width: 560px) { .catgrid { grid-template-columns: repeat(4, 1fr); } }
 .cat { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 88px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 14px; background: transparent; cursor: pointer; color: var(--text); text-align: center; }
 .cat-ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; border: 1.5px solid var(--line-strong); }
@@ -216,3 +216,8 @@ input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px;
 .goal { margin-bottom: 10px; }
 .receipt-img { display: block; max-width: 100%; border-radius: 12px; margin: 8px 0; }
 .home-l section { margin-bottom: 24px; }
+
+.tutorial { text-align: center; }
+.tutorial p { margin: 10px 0; }
+.tutorial > p:first-of-type { min-height: 5.5em; }
+.tutorial .row.between { margin-top: 12px; }

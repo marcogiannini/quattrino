@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Category, PaymentMethod } from '../core/types';
 import { PAYMENT_METHODS } from '../core/types';
 import type { TFn } from '../i18n';
@@ -16,6 +17,9 @@ export const PAYMENT_ICON: Record<PaymentMethod, IconName> = {
 
 export const paymentName = (t: TFn, p: PaymentMethod): string => t(`pay.${p}`);
 
+/** Categorie visibili prima di "Altro": con quel tasto fanno tre righe da tre. */
+export const CATEGORY_LIMIT = 8;
+
 /** Scelta della categoria: griglia di tessere con icona e nome (più rapida di un menu a tendina con molte voci). */
 export function CategoryPicker({
   options,
@@ -30,18 +34,30 @@ export function CategoryPicker({
   t: TFn;
   label: string;
 }) {
+  const [all, setAll] = useState(false);
+  const long = options.length > CATEGORY_LIMIT + 1;
+  let shown = options;
+  if (long && !all) {
+    shown = options.slice(0, CATEGORY_LIMIT);
+    // La categoria scelta resta sempre in vista, anche se è tra quelle nascoste.
+    const chosen = options.find((c) => c.id === value);
+    if (chosen && !shown.includes(chosen)) shown = [...shown.slice(0, -1), chosen];
+  }
   return (
     <div className="field">
       <span className="field-label" id="cat-label">{label}</span>
       <div className="catgrid" role="radiogroup" aria-labelledby="cat-label">
-        {options.map((c) => (
+        {shown.map((c) => (
           <button
             key={c.id}
             type="button"
             role="radio"
             aria-checked={c.id === value}
             className="cat"
-            onClick={() => onChange(c.id)}
+            onClick={() => {
+              onChange(c.id);
+              setAll(false);
+            }}
           >
             <span className="cat-ic" style={{ ['--cat' as string]: c.color }}>
               <CategoryIcon category={c} size={22} />
@@ -52,6 +68,14 @@ export function CategoryPicker({
             </span>
           </button>
         ))}
+        {long && (
+          <button type="button" className="cat" aria-expanded={all} onClick={() => setAll(!all)}>
+            <span className="cat-ic">
+              <Icon name="ellipsis" size={22} />
+            </span>
+            <span className="cat-name">{t(all ? 'cats.less' : 'cats.more')}</span>
+          </button>
+        )}
       </div>
     </div>
   );

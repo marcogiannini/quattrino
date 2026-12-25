@@ -2,6 +2,13 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.3.0] — 2026-12-25
+
+### Novità
+
+- Tutorial al primo avvio, rivedibile dalle Impostazioni.
+- Nel nuovo movimento si vedono le 8 categorie più usate; le altre si aprono con «Altro».
+
 ## [1.2.0] — 2026-12-24
 
 ### Novità
