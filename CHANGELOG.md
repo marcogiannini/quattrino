@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.4.2] — 2026-12-25
+
+### Novità
+
+- Nelle Impostazioni, riquadro Informazioni con autore, email e blog.
+
 ## [1.4.1] — 2026-12-25
 
 ### Novità
