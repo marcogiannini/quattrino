@@ -1,3 +1,5 @@
+<p align="center"><img src="public/icon.svg" alt="Logo di Quattrino" width="128"></p>
+
 # Quattrino
 
 App per le spese personali. Funziona nel browser (installabile sulla schermata Home) e si può ospitare gratis su Cloudflare Pages, con accesso tramite email e password e gli stessi dati su ogni telefono e computer.
