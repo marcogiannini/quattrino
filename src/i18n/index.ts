@@ -6,17 +6,28 @@ import type { Category } from '../core/types';
  * L'italiano è il catalogo di riferimento: il tipo dell'inglese obbliga a tradurre ogni chiave.
  */
 
-export type Lang = 'it' | 'en';
+import { CORE_OTHER } from './core';
+import { de } from './de';
+import { es } from './es';
+import { fr } from './fr';
+
+export type Lang = 'it' | 'en' | 'fr' | 'es' | 'de';
 export const LANGUAGES: { lang: Lang; locale: string; label: string }[] = [
   { lang: 'it', locale: 'it-IT', label: 'Italiano' },
   { lang: 'en', locale: 'en-GB', label: 'English' },
+  { lang: 'fr', locale: 'fr-FR', label: 'Français' },
+  { lang: 'es', locale: 'es-ES', label: 'Español' },
+  { lang: 'de', locale: 'de-DE', label: 'Deutsch' },
 ];
 
-export const langOf = (locale: string): Lang => (locale.toLowerCase().startsWith('en') ? 'en' : 'it');
+const known = (locale: string): Lang | undefined => LANGUAGES.find((l) => l.lang === locale.toLowerCase().split(/[-_]/)[0])?.lang;
 
-/** Lingua iniziale per una nuova installazione: italiano se il browser/sistema è in italiano, altrimenti inglese. */
+export const langOf = (locale: string): Lang => known(locale) ?? 'it';
+
+/** Lingua iniziale per una nuova installazione: quella del browser/sistema se è tradotta, altrimenti inglese. */
 export function detectLocale(language: string | undefined = typeof navigator === 'undefined' ? undefined : navigator.language): string {
-  return (language ?? 'it').toLowerCase().startsWith('it') ? 'it-IT' : 'en-GB';
+  const lang = known(language ?? 'it') ?? 'en';
+  return LANGUAGES.find((l) => l.lang === lang)!.locale;
 }
 
 const it = {
@@ -892,7 +903,7 @@ const en: Record<Key, string> = {
   'fatal.help': 'If you are using private browsing or have blocked site storage, try again from a normal window. Your data has not been changed.',
 };
 
-const catalogs: Record<Lang, Record<Key, string>> = { it, en };
+const catalogs: Record<Lang, Record<Key, string>> = { it, en, fr, es, de };
 
 export type TFn = (key: Key, params?: Record<string, string | number>) => string;
 
@@ -914,14 +925,13 @@ export function categoryName(t: TFn, c: Pick<Category, 'id' | 'name' | 'builtin'
   return c.name;
 }
 
-/** Nomi accettati nell'importazione CSV per le categorie predefinite (italiano e inglese). */
+/** Nomi accettati nell'importazione CSV per le categorie predefinite (in tutte le lingue). */
 export function builtinAliases(): Map<string, string> {
   const out = new Map<string, string>();
   for (const k of Object.keys(it) as Key[]) {
     if (!k.startsWith('cat.')) continue;
     const id = `cat-${k.slice(4)}`;
-    out.set(it[k], id);
-    out.set(en[k], id);
+    for (const cat of Object.values(catalogs)) out.set(cat[k], id);
   }
   return out;
 }
@@ -979,5 +989,6 @@ const CORE_EN: Record<string, string> = {
 };
 
 export function coreMessage(lang: Lang, message: string): string {
-  return lang === 'en' ? (CORE_EN[message] ?? message) : message;
+  if (lang === 'it') return message;
+  return (lang === 'en' ? CORE_EN[message] : CORE_OTHER[message]?.[lang]) ?? message;
 }

@@ -12,6 +12,8 @@
  *    chiude (fail closed).
  */
 
+import { codeMail, pageLang, translatePage, type PageLang } from './authText';
+
 export const SESSION_DAYS = 30;
 export const MAX_FAILURES = 5;
 export const WINDOW_SECONDS = 15 * 60;
@@ -62,6 +64,8 @@ export interface AuthConfig {
   store?: AuthStore;
   /** Presente solo se l'invio di email è configurato: spedisce all'indirizzo dell'account. */
   sendMail?: (subject: string, text: string) => Promise<void>;
+  /** Lingua di pagine ed email, ricavata dalla richiesta. */
+  lang?: PageLang;
   /** Secondi Unix; sostituibile nei test. */
   now?: () => number;
 }
@@ -347,8 +351,16 @@ export async function hasSession(request: Request, cfg: AuthConfig): Promise<boo
   return Boolean(token) && (await sessionValid(token, await effectiveConfig(cfg), clock(cfg)));
 }
 
-/** Restituisce una risposta se la richiesta va bloccata o gestita qui, altrimenti null (si può proseguire). */
+/** Pagine e risposte di accesso, nella lingua del browser. */
 export async function guard(request: Request, env: AuthConfig): Promise<Response | null> {
+  const lang = pageLang(request.headers.get('Accept-Language'));
+  const res = await protect(request, { ...env, lang });
+  if (!res || lang === 'it' || !(res.headers.get('Content-Type') ?? '').startsWith('text/html')) return res;
+  return new Response(translatePage(await res.text(), lang), { status: res.status, headers: res.headers });
+}
+
+/** Restituisce una risposta se la richiesta va bloccata o gestita qui, altrimenti null (si può proseguire). */
+async function protect(request: Request, env: AuthConfig): Promise<Response | null> {
   if (!authEnabled(env)) return null;
   if (!authConfigured(env)) return json({ error: 'login-not-configured' }, 503);
 
@@ -448,8 +460,8 @@ async function sendCode(cfg: AuthConfig, purpose: CodePurpose, digits: number, n
   const id = randomId(24);
   const code = randomDigits(digits);
   await cfg.store!.saveCode(id, purpose, await codeHash(cfg, id, code), now + CODE_MINUTES * 60);
-  const what = purpose === 'login' ? 'accedere da un nuovo dispositivo' : 'scegliere una nuova password';
-  await cfg.sendMail!(`${code} è il tuo codice Quattrino`, `Codice per ${what}: ${code}\n\nVale ${CODE_MINUTES} minuti. Se non sei stato tu, cambia la password di accesso.`);
+  const mail = codeMail(cfg.lang ?? 'it', purpose, code, CODE_MINUTES);
+  await cfg.sendMail!(mail.subject, mail.text);
   return id;
 }
 

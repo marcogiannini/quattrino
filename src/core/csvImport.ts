@@ -98,15 +98,15 @@ const norm = (s: string): string =>
     .replace(/[^a-z]/g, '');
 
 const NAMES: Record<keyof ColumnMap, string[]> = {
-  date: ['data', 'date', 'giorno', 'day'],
-  amount: ['importo', 'amount', 'valore', 'value', 'totale', 'total', 'ammontare'],
-  type: ['tipo', 'type', 'segno'],
-  category: ['categoria', 'category'],
-  payment: ['pagamento', 'metodo', 'metodopagamento', 'payment', 'paymentmethod', 'method'],
-  note: ['nota', 'note', 'notes', 'descrizione', 'description', 'causale', 'memo'],
+  date: ['data', 'date', 'giorno', 'day', 'fecha', 'datum', 'jour', 'dia', 'tag'],
+  amount: ['importo', 'amount', 'valore', 'value', 'totale', 'total', 'ammontare', 'montant', 'importe', 'betrag', 'cantidad', 'summe'],
+  type: ['tipo', 'type', 'segno', 'art', 'typ'],
+  category: ['categoria', 'category', 'categorie', 'kategorie'],
+  payment: ['pagamento', 'metodo', 'metodopagamento', 'payment', 'paymentmethod', 'method', 'paiement', 'moyendepaiement', 'pago', 'metododepago', 'zahlung', 'zahlungsart'],
+  note: ['nota', 'note', 'notes', 'descrizione', 'description', 'causale', 'memo', 'nota', 'notiz', 'descripcion', 'libelle', 'beschreibung', 'verwendungszweck'],
 };
 
-/** Riconosce le colonne dai titoli (italiano e inglese). Restituisce null se data o importo mancano. */
+/** Riconosce le colonne dai titoli (italiano, inglese, francese, spagnolo, tedesco). Restituisce null se data o importo mancano. */
 export function detectColumns(header: readonly string[]): ColumnMap | null {
   const find = (key: keyof ColumnMap): number | null => {
     const i = header.findIndex((h) => NAMES[key].includes(norm(h)));
@@ -125,10 +125,17 @@ const PAYMENT_ALIASES: Record<string, PaymentMethod> = {
   bonifico: 'transfer', transfer: 'transfer', banktransfer: 'transfer', wire: 'transfer',
   addebito: 'direct-debit', addebitodiretto: 'direct-debit', rid: 'direct-debit', sdd: 'direct-debit', directdebit: 'direct-debit', domiciliazione: 'direct-debit',
   paypal: 'wallet', applepay: 'wallet', googlepay: 'wallet', satispay: 'wallet', wallet: 'wallet', portafoglio: 'wallet', portafogliodigitale: 'wallet', digitalwallet: 'wallet',
-  altro: 'other', other: 'other',
+  altro: 'other', other: 'other', altrometodo: 'other', othermethod: 'other',
+  especes: 'cash', efectivo: 'cash', bargeld: 'cash', bar: 'cash',
+  cartededebit: 'debit', tarjetadedebito: 'debit', debitkarte: 'debit', eckarte: 'debit',
+  cartedecredit: 'credit', tarjetadecredito: 'credit', kreditkarte: 'credit',
+  virement: 'transfer', transferencia: 'transfer', uberweisung: 'transfer',
+  prelevement: 'direct-debit', domiciliacion: 'direct-debit', lastschrift: 'direct-debit',
+  portefeuillenumerique: 'wallet', monederodigital: 'wallet', digitalegeldborse: 'wallet',
+  autremoyen: 'other', otrometodo: 'other', anderezahlungsart: 'other',
 };
 
-/** Riconosce il metodo di pagamento da un testo libero (italiano o inglese); undefined se non riconosciuto. */
+/** Riconosce il metodo di pagamento da un testo libero (italiano, inglese, francese, spagnolo, tedesco); undefined se non riconosciuto. */
 export function parsePayment(raw: string): PaymentMethod | undefined {
   return PAYMENT_ALIASES[norm(raw)];
 }
@@ -175,8 +182,8 @@ export function parseSignedAmount(raw: string): { cents: number; negative: boole
   return { cents, negative };
 }
 
-const INCOME_WORDS = new Set(['entrata', 'entrate', 'income', 'credit', 'credito', 'accredito', 'in', '+']);
-const EXPENSE_WORDS = new Set(['uscita', 'uscite', 'spesa', 'expense', 'debit', 'debito', 'addebito', 'out', '-']);
+const INCOME_WORDS = new Set(['entrata', 'entrate', 'income', 'credit', 'credito', 'accredito', 'in', '+', 'revenu', 'revenus', 'ingreso', 'ingresos', 'einnahme', 'einnahmen']);
+const EXPENSE_WORDS = new Set(['uscita', 'uscite', 'spesa', 'expense', 'debit', 'debito', 'addebito', 'out', '-', 'dépense', 'depense', 'dépenses', 'depenses', 'gasto', 'gastos', 'ausgabe', 'ausgaben']);
 
 export function parseType(raw: string): TxType | null {
   const s = raw.trim().toLowerCase();

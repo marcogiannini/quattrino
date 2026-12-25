@@ -13,10 +13,10 @@ describe('traduzioni', () => {
     expect(langOf('en-GB')).toBe('en');
     expect(langOf('en-US')).toBe('en');
     expect(langOf('it-IT')).toBe('it');
-    expect(langOf('de-DE')).toBe('it');
+    expect(langOf('pt-BR')).toBe('it');
     expect(detectLocale('en-US')).toBe('en-GB');
     expect(detectLocale('it-CH')).toBe('it-IT');
-    expect(detectLocale('fr-FR')).toBe('en-GB');
+    expect(detectLocale('nl-NL')).toBe('en-GB');
   });
   it('sostituisce i parametri e lascia visibili quelli mancanti', () => {
     expect(translator('en')('bu.left', { amount: '€5' })).toBe('€5 left');

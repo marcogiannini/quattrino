@@ -2,7 +2,7 @@
 
 App per le spese personali. Funziona nel browser (installabile sulla schermata Home) e si può ospitare gratis su Cloudflare Pages, con accesso tramite email e password e gli stessi dati su ogni telefono e computer.
 
-Versione attuale: **1.1.1** · [Novità](CHANGELOG.md)
+Versione attuale: **1.4.0** · [Novità](CHANGELOG.md)
 
 L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
 
@@ -27,7 +27,7 @@ L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si 
 - Importazione da CSV ed Excel (`.xlsx`) con anteprima e controllo dei doppioni.
 - Backup e ripristino su file (anche cifrato) ed esportazione CSV.
 - Blocco facoltativo dei dati sul dispositivo con passphrase.
-- Interfaccia in italiano e inglese; tema scuro, chiaro o automatico.
+- Interfaccia in italiano, inglese, francese, spagnolo e tedesco; tema scuro, chiaro o automatico.
 
 ## Come funziona
 
@@ -94,7 +94,9 @@ npm run dev       # http://localhost:5173
 - `tests/`: test (Vitest)
 
 ## Telefono e computer
-Si usa la web app, da installare sulla schermata Home o dal browser. Non ci sono app native; l'app desktop sperimentale delle versioni precedenti è stata rimossa (resta nello storico di Git). Vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store.
+Si usa la web app, da installare sulla schermata Home o dal browser. Per Android c’è anche l’[app nativa](https://github.com/marcogiannini/quattrino-android), in prova sul Play Store; l’app desktop sperimentale delle versioni precedenti è stata rimossa (resta nello storico di Git). Vedi [`docs/PUBBLICAZIONE-MOBILE.md`](docs/PUBBLICAZIONE-MOBILE.md) per gli store.
+
+Per installare la web app su un proprio server c’è una guida in cinque lingue: [Italiano](docs/INSTALLAZIONE.md) · [English](docs/INSTALLAZIONE.en.md) · [Français](docs/INSTALLAZIONE.fr.md) · [Español](docs/INSTALLAZIONE.es.md) · [Deutsch](docs/INSTALLAZIONE.de.md).
 
 ## Sostieni il progetto
 

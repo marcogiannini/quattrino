@@ -1,5 +1,7 @@
 # Installare la web app di Quattrino sul proprio server
 
+**Italiano** · [English](INSTALLAZIONE.en.md) · [Français](INSTALLAZIONE.fr.md) · [Español](INSTALLAZIONE.es.md) · [Deutsch](INSTALLAZIONE.de.md)
+
 Con la web app i tuoi dati stanno in uno spazio che gestisci tu, e l'app Android può sincronizzarsi con quello.
 Serve un po' di dimestichezza con i siti web. Se preferisci una strada più semplice, nell'app scegli **Google Drive**.
 

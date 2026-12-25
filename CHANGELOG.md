@@ -2,6 +2,18 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.4.0] — 2026-12-25
+
+### Novità
+
+- Interfaccia in francese, spagnolo e tedesco, oltre a italiano e inglese; anche pagina di accesso ed email con il codice.
+- Importazione da CSV ed Excel con intestazioni nelle cinque lingue.
+- Guida all’installazione sul proprio server nelle cinque lingue.
+
+### Correzioni
+
+- «Altro metodo» viene riconosciuto quando si reimporta un CSV.
+
 ## [1.3.0] — 2026-12-25
 
 ### Novità

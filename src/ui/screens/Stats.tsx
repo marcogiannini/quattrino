@@ -55,7 +55,7 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
           <option value="year">{t('st.p.year')}</option>
         </select>
       </label>
-      <p className="muted small" style={{ textTransform: 'capitalize' }}>{label}</p>
+      <p className="muted small cap">{label}</p>
 
       <div className="grid3">
         <div className="stat"><div className="label">{t('common.income')}</div><div className="value num inc">{money(ledger, data.tot.incomeCents)}</div></div>
