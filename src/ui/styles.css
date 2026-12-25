@@ -225,3 +225,8 @@ input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px;
 .tutorial .row.between { margin-top: 12px; }
 
 .card a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
+
+/* Parti di una spesa divisa */
+.splitpart { margin-bottom: 8px; }
+.splitpart select { flex: 1; min-width: 0; margin: 0; }
+.splitpart input { width: 7.5em; margin: 0; }

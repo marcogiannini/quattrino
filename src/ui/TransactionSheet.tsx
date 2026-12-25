@@ -4,7 +4,9 @@ import { addDays } from '../core/recurring';
 import { todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import { centsToInput, parseAmountToCents } from '../core/money';
+import { suggestCategory } from '../core/suggest';
 import type { PaymentMethod, Transaction, TxType } from '../core/types';
+import { categoryName } from '../i18n';
 import { Icon, Sheet, errorText, useT } from './common';
 import { CategoryPicker, PaymentPicker } from './pickers';
 import { ReceiptField } from './Receipt';
@@ -56,7 +58,24 @@ export function TransactionSheet({
     return current && !list.some((c) => c.id === current.id) ? [current, ...list] : list;
   }, [ledger, type, tx]);
   const [categoryId, setCategoryId] = useState(tx?.categoryId ?? options[0]?.id ?? '');
-  const effectiveCategory = options.some((c) => c.id === categoryId) ? categoryId : (options[0]?.id ?? '');
+  // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
+  const [picked, setPicked] = useState(!!tx);
+  const suggested = useMemo(
+    () => (picked ? undefined : suggestCategory(note, type, ledger.transactions(), new Set(options.map((c) => c.id)))),
+    [picked, note, type, ledger, options],
+  );
+  const effectiveCategory = suggested ?? (options.some((c) => c.id === categoryId) ? categoryId : (options[0]?.id ?? ''));
+  const nameOf = (id: string) => {
+    const c = ledger.category(id);
+    return c ? categoryName(t, c) : '';
+  };
+
+  // Spesa divisa: ogni parte ha categoria e importo; ciò che avanza va alla categoria scelta sopra.
+  const [parts, setParts] = useState<{ categoryId: string; amount: string }[]>([]);
+  const setPart = (i: number, patch: Partial<{ categoryId: string; amount: string }>) => setParts((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const otherCategory = () => options.find((c) => c.id !== effectiveCategory && !parts.some((p) => p.categoryId === c.id))?.id ?? effectiveCategory;
+  const total = parseAmountToCents(amount) ?? 0;
+  const rest = total - parts.reduce((sum, p) => sum + (parseAmountToCents(p.amount) ?? 0), 0);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -65,7 +84,11 @@ export function TransactionSheet({
     try {
       const data = { type, amountCents: cents, categoryId: effectiveCategory, date, note, payment, accountId: accountId || undefined, receiptId };
       if (tx) ledger.updateTransaction(tx.id, data);
-      else ledger.addTransaction(data);
+      else if (parts.length) {
+        const split = parts.map((p) => ({ ...data, receiptId: undefined, categoryId: p.categoryId, amountCents: parseAmountToCents(p.amount) ?? 0 }));
+        if (split.some((p) => p.amountCents <= 0) || rest <= 0) return setError(t('sheet.splitInvalid'));
+        ledger.addTransactions([{ ...data, amountCents: rest }, ...split]);
+      } else ledger.addTransaction(data);
       onClose();
     } catch (err) {
       setError(errorText(err, ledger));
@@ -84,7 +107,37 @@ export function TransactionSheet({
           {t('sheet.amount', { currency: ledger.settings.currency })}
           <input inputMode="decimal" autoFocus placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={error ? true : undefined} />
         </label>
-        <CategoryPicker options={options} value={effectiveCategory} onChange={setCategoryId} t={t} label={t('sheet.category')} />
+        <CategoryPicker
+          options={options}
+          value={effectiveCategory}
+          onChange={(id) => {
+            setPicked(true);
+            setCategoryId(id);
+          }}
+          t={t}
+          label={t('sheet.category')}
+        />
+        {!tx && (
+          <div className="field">
+            {parts.map((p, i) => (
+              <div className="row splitpart" key={i}>
+                <select aria-label={t('sheet.splitCategory', { n: i + 2 })} value={p.categoryId} onChange={(e) => setPart(i, { categoryId: e.target.value })}>
+                  {options.map((c) => (
+                    <option key={c.id} value={c.id}>{categoryName(t, c)}</option>
+                  ))}
+                </select>
+                <input aria-label={t('sheet.splitAmount', { n: i + 2 })} inputMode="decimal" placeholder="0,00" value={p.amount} onChange={(e) => setPart(i, { amount: e.target.value })} />
+                <button type="button" className="iconbtn" aria-label={t('sheet.splitRemove')} onClick={() => setParts((list) => list.filter((_, j) => j !== i))}>×</button>
+              </div>
+            ))}
+            {parts.length > 0 && rest > 0 && (
+              <p className="muted small">{t('sheet.splitRest', { name: nameOf(effectiveCategory), amount: `${centsToInput(rest)} ${ledger.settings.currency}` })}</p>
+            )}
+            <button type="button" className="chip" onClick={() => setParts((list) => [...list, { categoryId: otherCategory(), amount: '' }])}>
+              {t(parts.length ? 'sheet.splitAdd' : 'sheet.split')}
+            </button>
+          </div>
+        )}
         <PaymentPicker value={payment} onChange={setPayment} t={t} />
         <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         <div className="field">
@@ -99,6 +152,7 @@ export function TransactionSheet({
           {t('sheet.note')}
           <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
+        {suggested && <p className="muted small" role="status">{t('sheet.suggested', { name: nameOf(suggested) })}</p>}
         {direct && <ReceiptField ledger={ledger} id={receiptId} keepLocal={keepLocal} onChange={setReceiptId} onBusy={setUploading} />}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">

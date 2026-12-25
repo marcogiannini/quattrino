@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { transactionsToXlsx } from '../../core/xlsxExport';
 import { BackupError, exportBackup, readBackup, transactionsToCsv } from '../../core/backup';
 import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
@@ -288,6 +289,16 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
     }
   };
 
+  const doXlsx = async () => {
+    try {
+      const bytes = transactionsToXlsx(ledger.transactions(), ledger.categories(), t);
+      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.xlsx`, bytes as BlobPart, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      setMsg({ ok: true, text: t('bk.xlsxSaved') });
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(e, ledger) });
+    }
+  };
+
   const doImport = async () => {
     const f = file.current?.files?.[0];
     if (!f) return setMsg({ ok: false, text: t('bk.pickFile') });
@@ -313,6 +324,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
       <div className="row wrap" style={{ marginBottom: 14 }}>
         <button className="btn primary" onClick={() => void doExport()}>{t('bk.export')}</button>
         <button className="btn" onClick={() => void doCsv()}>{t('bk.csv')}</button>
+        <button className="btn" onClick={() => void doXlsx()}>{t('bk.xlsx')}</button>
       </div>
       <label>
         {t('bk.file')}

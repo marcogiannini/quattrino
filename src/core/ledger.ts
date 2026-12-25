@@ -509,6 +509,7 @@ export class Ledger {
         createdAt: now,
         updatedAt: now,
         ...this.cleanPayment(input.payment),
+        ...this.cleanRefs(input),
       };
     }
     if (inputs.length === 0) return 0;

@@ -4,7 +4,7 @@
 
 App per le spese personali. Funziona nel browser (installabile sulla schermata Home) e si può ospitare gratis su Cloudflare Pages, con accesso tramite email e password e gli stessi dati su ogni telefono e computer.
 
-Versione attuale: **1.4.3** · [Novità](CHANGELOG.md)
+Versione attuale: **1.5.0** · [Novità](CHANGELOG.md)
 
 L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
 
@@ -38,6 +38,7 @@ Il codice è in [marcogiannini/quattrino-android](https://github.com/marcogianni
 - Foto dello scontrino allegata al movimento (sui siti con accesso).
 - Scorciatoia "Nuova spesa" tenendo premuta l'icona dell'app, sui sistemi che la supportano (Android; di norma non iPhone).
 - Copie giornaliere sul server, da ripristinare in caso di errore.
+- Categoria suggerita dalla nota, spese divise su più categorie, esportazione in Excel.
 - Statistiche, riepilogo del mese e confronto con l'anno precedente.
 - Importazione da CSV ed Excel (`.xlsx`) con anteprima e controllo dei doppioni.
 - Backup e ripristino su file (anche cifrato) ed esportazione CSV.

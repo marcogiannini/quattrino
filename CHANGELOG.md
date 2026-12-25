@@ -2,6 +2,14 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.5.0] — 2026-12-25
+
+### Aggiunto
+
+- Categoria suggerita dalla nota, imparata dai movimenti passati.
+- Spese divise: uno scontrino ripartito su più categorie (un movimento per parte).
+- Esportazione in Excel (.xlsx), oltre al CSV.
+
 ## [1.4.3] — 2026-12-25
 
 ### Modificato
