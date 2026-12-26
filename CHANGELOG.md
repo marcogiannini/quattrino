@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.6.2] — 2026-12-26
+
+### Modificato
+
+- Quando si attiva la sincronizzazione con passphrase, va scritta due volte per evitare errori di battitura.
+
 ## [1.6.1] — 2026-12-26
 
 ### Modificato

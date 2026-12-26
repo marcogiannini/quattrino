@@ -101,9 +101,12 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
   const [provider, setProvider] = useState<SyncProvider>(sync.provider);
   const [accessKey, setAccessKey] = useState(sync.accessKey);
   const [pass, setPass] = useState('');
+  const [pass2, setPass2] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const connected = sync.status !== 'off';
+  // La conferma serve quando la passphrase si sceglie, non quando la si ridigita per riprendere.
+  const confirmPass = !sync.wasEnabled && !sync.mismatch;
   const siteLogin = useSiteLogin();
   const state = ledger.getState();
   const [changing, setChanging] = useState(false);
@@ -144,11 +147,13 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
 
   const connect = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError('');
+    if (confirmPass && pass !== pass2) return setError(t('sec.mismatch'));
+    setBusy(true);
     try {
       await sync.connect({ provider, clientId, accessKey, passphrase: pass, siteLogin });
       setPass('');
+      setPass2('');
     } catch (err) {
       setError(errorText(err, ledger));
     } finally {
@@ -233,6 +238,12 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
             {t('sy.passphrase')}
             <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" />
           </label>
+          {confirmPass && (
+            <label>
+              {t('sec.pass2')}
+              <input type="password" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" />
+            </label>
+          )}
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn primary" type="submit" disabled={busy}>{busy ? t('sy.connecting') : provider === 'server' ? t('sy.connectServer') : t('sy.connect')}</button>
           {sync.mismatch && provider === 'server' && (
