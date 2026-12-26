@@ -206,7 +206,7 @@ export const es: Record<Key, string> = {
   'sheet.archived': ' (archivada)',
   'sheet.date': 'Fecha',
   'sheet.note': 'Nota (opcional)',
-  'sheet.amountInvalid': 'Introduce un importe mayor que cero, por ejemplo 12,50.',
+  'sheet.amountInvalid': 'Introduce un importe mayor que cero, por ejemplo 1234,50 (sin separador de miles).',
   'sheet.saveError': 'Error inesperado al guardar.',
   'sheet.fromRecurring': 'Creado por un gasto periódico. Los cambios solo afectan a este movimiento.',
   'st.title': 'Estadísticas',

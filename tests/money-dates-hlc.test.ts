@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, isValidISODate, monthRange, monthsBetween, todayISO } from '../src/core/dates';
 import { HybridClock, MAX_DRIFT_MS, SEED_HLC, maxHlc, parseHlc } from '../src/core/hlc';
-import { centsToInput, formatCents, parseAmountToCents } from '../src/core/money';
+import { centsToInput, formatCents, parseAmountToCents, parseFileAmountToCents } from '../src/core/money';
 
 describe('parseAmountToCents', () => {
   it.each([
@@ -9,22 +9,26 @@ describe('parseAmountToCents', () => {
     ['12,5', 1250],
     ['12.50', 1250],
     ['0,99', 99],
-    ['1.234,56', 123456],
-    ['1,234.56', 123456],
-    ['1.234', 123400], // separatore delle migliaia all'italiana
-    ['1.234.567', 123456700],
+    ['1234,56', 123456],
+    ['1234.56', 123456],
     [' 7,00 € ', 700],
     ['19.9', 1990],
   ])('accetta %s', (input, cents) => {
     expect(parseAmountToCents(input)).toBe(cents);
   });
 
-  it.each(['', 'abc', '-5', '0', '0,00', '12,345', '1,2,3', '12..5', '1e3', '99999999999999'])(
+  it.each(['', 'abc', '-5', '0', '0,00', '12,345', '1.234', '1.234,56', '1,234.56', '1,2,3', '12..5', '1e3', '99999999999999'])(
     'rifiuta "%s"',
     (input) => {
       expect(parseAmountToCents(input)).toBeNull();
     },
   );
+
+  it('legge dai file anche le migliaia', () => {
+    expect(parseFileAmountToCents('1.234,56')).toBe(123456);
+    expect(parseFileAmountToCents('1,234.56')).toBe(123456);
+    expect(parseFileAmountToCents('1.234')).toBe(123400);
+  });
 
   it('evita gli errori di virgola mobile', () => {
     expect(parseAmountToCents('0,29')).toBe(29);

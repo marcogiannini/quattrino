@@ -1,5 +1,5 @@
 import { isValidISODate } from './dates';
-import { MAX_CENTS, parseAmountToCents } from './money';
+import { MAX_CENTS, parseFileAmountToCents } from './money';
 import type { Category, PaymentMethod, Transaction, TxType } from './types';
 
 /**
@@ -177,7 +177,7 @@ export function parseSignedAmount(raw: string): { cents: number; negative: boole
     negative = true;
     s = s.slice(0, -1);
   }
-  const cents = parseAmountToCents(s);
+  const cents = parseFileAmountToCents(s);
   if (cents === null || cents > MAX_CENTS) return null;
   return { cents, negative };
 }

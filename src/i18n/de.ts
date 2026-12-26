@@ -206,7 +206,7 @@ export const de: Record<Key, string> = {
   'sheet.archived': ' (archiviert)',
   'sheet.date': 'Datum',
   'sheet.note': 'Notiz (optional)',
-  'sheet.amountInvalid': 'Gib einen Betrag größer als null ein, zum Beispiel 12,50.',
+  'sheet.amountInvalid': 'Gib einen Betrag größer als null ein, zum Beispiel 1234,50 (ohne Tausendertrennzeichen).',
   'sheet.saveError': 'Unerwarteter Fehler beim Speichern.',
   'sheet.fromRecurring': 'Durch eine Dauerbuchung erstellt. Änderungen gelten nur für diese Buchung.',
   'st.title': 'Statistik',

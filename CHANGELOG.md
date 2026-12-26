@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.6.1] — 2026-12-26
+
+### Modificato
+
+- Negli importi digitati, virgola e punto separano solo i decimali: le migliaia non si scrivono («1.234» non è più milleduecentotrentaquattro). L'importazione da CSV ed Excel legge ancora le migliaia.
+
 ## [1.6.0] — 2026-12-26
 
 ### Aggiunto

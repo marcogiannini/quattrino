@@ -239,7 +239,7 @@ const it = {
   'sheet.archived': ' (archiviata)',
   'sheet.date': 'Data',
   'sheet.note': 'Nota (facoltativa)',
-  'sheet.amountInvalid': 'Inserisci un importo valido maggiore di zero, ad esempio 12,50.',
+  'sheet.amountInvalid': 'Inserisci un importo valido maggiore di zero, ad esempio 1234,50 (senza separatore delle migliaia).',
   'sheet.saveError': 'Errore imprevisto nel salvataggio.',
   'sheet.fromRecurring': 'Generato da una spesa ricorrente. Le modifiche valgono solo per questo movimento.',
   // statistiche
@@ -737,7 +737,7 @@ const en: Record<Key, string> = {
   'sheet.archived': ' (archived)',
   'sheet.date': 'Date',
   'sheet.note': 'Note (optional)',
-  'sheet.amountInvalid': 'Enter a valid amount greater than zero, for example 12.50.',
+  'sheet.amountInvalid': 'Enter a valid amount greater than zero, for example 1234.50 (no thousands separator).',
   'sheet.saveError': 'Unexpected error while saving.',
   'sheet.fromRecurring': 'Created by a recurring expense. Changes apply to this transaction only.',
   'st.title': 'Statistics',

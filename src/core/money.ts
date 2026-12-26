@@ -2,11 +2,22 @@
 export const MAX_CENTS = 99_999_999_999;
 
 /**
- * Converte testo digitato dall'utente in centesimi interi.
- * Accetta "12", "12,5", "12.50", "1.234,56", "1,234.56", "1.234" (= mille duecento trentaquattro).
- * Restituisce null se il testo non è un importo valido e positivo.
+ * Importo digitato a mano: virgola e punto servono solo per i decimali, le migliaia non si scrivono.
+ * Accetta "12", "12,5", "12.50", "1234,56". Restituisce null se non è un importo valido e positivo.
  */
 export function parseAmountToCents(input: string): number | null {
+  const s = input.replace(/\s/g, '').replace(/[€$£]/g, '');
+  const m = /^(\d{1,12})(?:[.,](\d{0,2}))?$/.exec(s);
+  if (!m) return null;
+  const cents = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return cents > 0 && cents <= MAX_CENTS ? cents : null;
+}
+
+/**
+ * Importo letto da un file di banca o di un altro programma, dove le migliaia possono esserci:
+ * "1.234,56", "1,234.56", "1.234" (= mille duecento trentaquattro). Null se non valido o non positivo.
+ */
+export function parseFileAmountToCents(input: string): number | null {
   let s = input.trim().replace(/\s/g, '').replace(/[€$£]/g, '');
   if (!/^\d[\d.,]*$/.test(s)) return null;
 
