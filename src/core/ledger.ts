@@ -12,6 +12,7 @@ import {
   ValidationError,
   type Account,
   type Goal,
+  type Person,
   type Transfer,
   type AnyRecord,
   type Budget,
@@ -30,6 +31,7 @@ import {
   type TxType,
   type PaymentMethod,
   isPaymentMethod,
+  SHARED_PERSON,
 } from './types';
 
 const MAX_CONFLICT_LOG = 50;
@@ -44,6 +46,7 @@ export interface NewTransaction {
   payment?: PaymentMethod;
   accountId?: string;
   receiptId?: string;
+  personId?: string;
 }
 export interface NewRecurring {
   type: TxType;
@@ -55,10 +58,11 @@ export interface NewRecurring {
   endDate?: string | null;
   payment?: PaymentMethod;
   accountId?: string;
+  personId?: string;
 }
-export type RecurringPatch = Partial<Pick<RecurringRule, 'amountCents' | 'categoryId' | 'note' | 'endDate' | 'payment' | 'accountId'>>;
+export type RecurringPatch = Partial<Pick<RecurringRule, 'amountCents' | 'categoryId' | 'note' | 'endDate' | 'payment' | 'accountId' | 'personId'>>;
 
-export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amountCents' | 'categoryId' | 'date' | 'note' | 'payment' | 'accountId' | 'receiptId'>>;
+export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amountCents' | 'categoryId' | 'date' | 'note' | 'payment' | 'accountId' | 'receiptId' | 'personId'>>;
 
 const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -91,7 +95,8 @@ export class Ledger {
       }
       if (v < SCHEMA_VERSION) {
         // 1 -> 2: tabella delle ricorrenze (vuota). 2 -> 3: metodi di pagamento (campo facoltativo)
-        // e nuove categorie predefinite. 3 -> 4: conti, giroconti e obiettivi (vuoti). Nessun dato esistente cambia.
+        // e nuove categorie predefinite. 3 -> 4: conti, giroconti e obiettivi (vuoti).
+        // 4 -> 5: persone (vuote). Nessun dato esistente cambia.
         const old = state.snapshot as unknown as Snapshot;
         state = {
           ...state,
@@ -102,6 +107,7 @@ export class Ledger {
             accounts: old.accounts ?? {},
             transfers: old.transfers ?? {},
             goals: old.goals ?? {},
+            people: old.people ?? {},
           },
         };
         migrated = true;
@@ -212,7 +218,8 @@ export class Ledger {
     const old = this.activeTx(id);
     const next = { ...old, ...patch };
     this.checkTx(next, old);
-    const { payment: _drop, accountId: _a, receiptId: _r, ...rest } = old;
+    const { payment: _drop, accountId: _a, receiptId: _r, personId: _p, ...rest } = old;
+    void _p;
     void _drop;
     void _a;
     void _r;
@@ -384,6 +391,62 @@ export class Ledger {
     this.put('goals', { ...old, deleted: true, updatedAt: this.clock.tick() });
   }
 
+  // --------------------------------------------------------------- persone
+
+  people(): Person[] {
+    return Object.values(this.state.snapshot.people)
+      .filter((p) => !p.deleted)
+      .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  }
+
+  person(id: string): Person | undefined {
+    const p = this.rec<Person>('people', id);
+    return p && !p.deleted ? p : undefined;
+  }
+
+  /** Persone a cui può essere assegnato un movimento, compresa quella comune. */
+  personIds(): Set<string> {
+    return new Set([...this.people().map((p) => p.id), SHARED_PERSON]);
+  }
+
+  savePerson(input: { id?: string; name: string }): Person {
+    const name = input.name.trim();
+    if (name.length < 1 || name.length > 40) throw new ValidationError('name', 'Il nome della persona deve avere da 1 a 40 caratteri.');
+    const lower = name.toLocaleLowerCase('it');
+    if (this.people().some((p) => p.id !== input.id && p.name.toLocaleLowerCase('it') === lower)) {
+      throw new ValidationError('name', 'Esiste già una persona con questo nome.');
+    }
+    const old = input.id === undefined ? undefined : this.person(input.id);
+    if (input.id !== undefined && !old) throw new ValidationError('not-found', 'Persona non trovata.');
+    const color = old?.color ?? CATEGORY_COLORS[Object.keys(this.state.snapshot.people).length % CATEGORY_COLORS.length]!;
+    return this.put('people', { id: old?.id ?? `per-${newId()}`, name, color, updatedAt: this.clock.tick() });
+  }
+
+  /** I movimenti restano: semplicemente non hanno più una persona. */
+  deletePerson(id: string): void {
+    const old = this.person(id);
+    if (!old) throw new ValidationError('not-found', 'Persona non trovata.');
+    this.put('people', { ...old, deleted: true, updatedAt: this.clock.tick() });
+  }
+
+  /** Movimenti senza persona (o di una persona eliminata). */
+  unassigned(): Transaction[] {
+    const known = this.personIds();
+    return this.transactions().filter((x) => !x.personId || !known.has(x.personId));
+  }
+
+  /** Assegna in un colpo solo tutti i movimenti senza persona. Restituisce quanti ne ha cambiati. */
+  assignUnassigned(personId: string): number {
+    if (!this.personIds().has(personId)) throw new ValidationError('not-found', 'Persona non trovata.');
+    const list = this.unassigned();
+    if (list.length === 0) return 0;
+    const changed: Record<string, Transaction> = {};
+    for (const x of list) changed[x.id] = { ...x, personId, updatedAt: this.clock.tick() };
+    this.state.snapshot = { ...this.state.snapshot, transactions: { ...this.state.snapshot.transactions, ...changed } };
+    this.touch(true);
+    return list.length;
+  }
+
   // ------------------------------------------------------------ ricorrenze
 
   addRecurring(input: NewRecurring): RecurringRule {
@@ -400,7 +463,7 @@ export class Ledger {
       endDate,
       updatedAt: this.clock.tick(),
       ...this.cleanPayment(input.payment),
-      ...this.cleanRefs({ accountId: input.accountId }),
+      ...this.cleanRefs({ accountId: input.accountId, personId: input.personId }),
     };
     this.put('recurring', rule);
     return rule;
@@ -411,7 +474,8 @@ export class Ledger {
     if (!old || old.deleted) throw new ValidationError('not-found', 'Ricorrenza non trovata.');
     const next = { ...old, ...patch };
     this.checkRule(next, next.endDate, old);
-    const { payment: _drop, accountId: _a, ...rest } = old;
+    const { payment: _drop, accountId: _a, personId: _p, ...rest } = old;
+    void _p;
     void _drop;
     void _a;
     return this.put('recurring', {
@@ -422,7 +486,7 @@ export class Ledger {
       endDate: next.endDate,
       updatedAt: this.clock.tick(),
       ...this.cleanPayment(next.payment),
-      ...this.cleanRefs({ accountId: next.accountId }),
+      ...this.cleanRefs({ accountId: next.accountId, personId: next.personId }),
     });
   }
 
@@ -460,6 +524,7 @@ export class Ledger {
           recurringId: rule.id,
           ...(rule.payment ? { payment: rule.payment } : {}),
           ...(rule.accountId && this.account(rule.accountId) ? { accountId: rule.accountId } : {}),
+          ...(rule.personId ? { personId: rule.personId } : {}),
         };
         count += 1;
       }
@@ -603,6 +668,7 @@ export class Ledger {
       accounts: restamp(cur.accounts, incoming.accounts),
       transfers: restamp(cur.transfers, incoming.transfers),
       goals: restamp(cur.goals, incoming.goals),
+      people: restamp(cur.people, incoming.people),
       settings: { ...incoming.settings, updatedAt: this.clock.tick() },
     };
     this.state.conflictLog = [];
@@ -653,8 +719,12 @@ export class Ledger {
     return { payment: p };
   }
 
-  private cleanRefs(x: { accountId?: string; receiptId?: string }): { accountId?: string; receiptId?: string } {
-    return { ...(x.accountId ? { accountId: x.accountId } : {}), ...(x.receiptId ? { receiptId: x.receiptId } : {}) };
+  private cleanRefs(x: { accountId?: string; receiptId?: string; personId?: string }): { accountId?: string; receiptId?: string; personId?: string } {
+    return {
+      ...(x.accountId ? { accountId: x.accountId } : {}),
+      ...(x.receiptId ? { receiptId: x.receiptId } : {}),
+      ...(x.personId ? { personId: x.personId } : {}),
+    };
   }
 
   private checkTx(t: { type: TxType; amountCents: number; categoryId: string; date: string }, existing?: Transaction): void {

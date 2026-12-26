@@ -1,8 +1,9 @@
 import { monthLabel } from '../core/dates';
 import type { Ledger } from '../core/ledger';
-import type { CategoryTotal, MonthPoint, PaymentTotal } from '../core/stats';
+import type { CategoryTotal, MonthPoint, PaymentTotal, PersonTotal } from '../core/stats';
 import { CategoryIcon, Icon, categoryName, money, useT } from './common';
 import { PAYMENT_ICON, paymentName } from './pickers';
+import { personName } from './People';
 
 /** Ripartizione per categoria: barre orizzontali in HTML (leggibili da screen reader, con valori in chiaro). */
 export function CategoryBars({ ledger, rows }: { ledger: Ledger; rows: CategoryTotal[] }) {
@@ -28,6 +29,29 @@ export function CategoryBars({ ledger, rows }: { ledger: Ledger; rows: CategoryT
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/** Ripartizione per persona. */
+export function PersonBars({ ledger, rows }: { ledger: Ledger; rows: PersonTotal[] }) {
+  const t = useT(ledger);
+  if (rows.length === 0) return <p className="empty">{t('st.none')}</p>;
+  return (
+    <ul className="bars">
+      {rows.map((r) => (
+        <li key={r.personId ?? 'none'}>
+          <div className="head">
+            <span>{personName(ledger, t, r.personId) || t('pe.none')}</span>
+            <span className="num">
+              <strong>{money(ledger, r.totalCents)}</strong> <span className="muted">{Math.round(r.share * 100)}%</span>
+            </span>
+          </div>
+          <div className="track" aria-hidden="true">
+            <div className="fill" style={{ width: `${Math.max(2, r.share * 100)}%`, background: (r.personId && ledger.person(r.personId)?.color) || '#868e96' }} />
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }

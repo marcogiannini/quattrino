@@ -1,5 +1,6 @@
 import { categoryName, translator, type Key, type TFn } from '../i18n';
-import type { Category, Transaction } from './types';
+import { personNames } from './backup';
+import type { Category, Person, Transaction } from './types';
 
 /** Esportazione .xlsx senza librerie: pochi file XML in un archivio ZIP non compresso. */
 
@@ -62,12 +63,13 @@ function zip(files: [string, string][]): Uint8Array {
 /** Giorni dal 30/12/1899: il modo in cui Excel conserva le date. */
 const serial = (iso: string): number => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86_400_000);
 
-export function transactionsToXlsx(txs: readonly Transaction[], categories: readonly Category[], t: TFn = translator('it')): Uint8Array {
+export function transactionsToXlsx(txs: readonly Transaction[], categories: readonly Category[], t: TFn = translator('it'), people: readonly Person[] = []): Uint8Array {
+  const who = personNames(people, t);
   const names = new Map(categories.map((c) => [c.id, categoryName(t, c)]));
   const text = (v: string, style = 0) => `<c t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
   // Ogni cella porta il suo indirizzo (A1, B1…): alcuni lettori lo pretendono.
-  const row = (n: number, cells: string[]) => `<row r="${n}">${cells.map((c, i) => c.replace('<c', `<c r="${'ABCDEF'[i]}${n}"`)).join('')}</row>`;
-  const rows = [row(1, t('csv.header').split(';').map((h) => text(h, 3)))];
+  const row = (n: number, cells: string[]) => `<row r="${n}">${cells.map((c, i) => c.replace('<c', `<c r="${'ABCDEFG'[i]}${n}"`)).join('')}</row>`;
+  const rows = [row(1, [...t('csv.header').split(';'), ...(who ? [t('pe.person')] : [])].map((h) => text(h, 3)))];
   for (const x of [...txs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1))) {
     const amount = ((x.type === 'income' ? 1 : -1) * x.amountCents) / 100;
     rows.push(
@@ -78,6 +80,7 @@ export function transactionsToXlsx(txs: readonly Transaction[], categories: read
         `<c s="2"><v>${amount.toFixed(2)}</v></c>`,
         text(x.payment ? t(`pay.${x.payment}` as Key) : ''),
         text(x.note),
+        ...(who ? [text(who(x))] : []),
       ]),
     );
   }
@@ -86,7 +89,7 @@ export function transactionsToXlsx(txs: readonly Transaction[], categories: read
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const pkg = 'http://schemas.openxmlformats.org/package/2006';
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
-  const cols = [12, 10, 24, 12, 18, 40].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const cols = [12, 10, 24, 12, 18, 40, ...(who ? [18] : [])].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
   return zip([
     ['[Content_Types].xml', `${head}<Types xmlns="${pkg}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${type}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${type}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${type}.styles+xml"/></Types>`],
     ['_rels/.rels', `${head}<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],

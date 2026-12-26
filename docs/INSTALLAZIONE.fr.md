@@ -54,5 +54,10 @@ Activez aussi la validation en deux étapes sur votre compte Cloudflare.
 Dans l’application : **Paramètres → Synchronisation entre appareils → Mon serveur**.
 Saisissez l’adresse du site (par exemple `https://votre-projet.pages.dev`), appuyez sur **Continuer** et connectez-vous avec e-mail et mot de passe.
 
+## 6. Mettre à jour la web app
+Quand une nouvelle version sort, ouvrez votre fork sur GitHub et cliquez sur **Sync fork → Update branch** : Cloudflare republie le site tout seul. Les données restent dans la base. Si le site était déjà ouvert, fermez-le puis rouvrez-le.
+
+Si vous utilisez les **personnes**, mettez à jour la web app et tous les téléphones avant de créer la première.
+
 ## À savoir
 Les données du serveur ne sont pas chiffrées avec une clé à vous : c’est la connexion au site qui les protège. Toute personne qui connaît vos identifiants ou accède à votre compte Cloudflare peut les lire.

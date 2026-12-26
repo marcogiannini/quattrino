@@ -1,7 +1,7 @@
 {
   "name": "quattrino",
   "private": true,
-  "version": "1.6.2",
+  "version": "1.7.0",
   "license": "GPL-3.0-or-later",
   "description": "Gestione spese personali: web app installabile, con dati sul proprio server",
   "type": "module",

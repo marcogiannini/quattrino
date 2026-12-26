@@ -72,6 +72,7 @@ export function seedSnapshot(locale = 'it-IT'): Snapshot {
     accounts: {},
     transfers: {},
     goals: {},
+    people: {},
     settings: { currency: 'EUR', locale, updatedAt: SEED_HLC },
   };
 }

@@ -247,3 +247,6 @@ input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px;
 .version { margin: 0; overflow-wrap: anywhere; }
 .version mark { background: none; color: var(--accent-ink); font-weight: 700; }
 .billpeople { justify-content: space-between; }
+
+/* Persone */
+.persondot { width: 14px; height: 14px; border-radius: 50%; flex: none; }

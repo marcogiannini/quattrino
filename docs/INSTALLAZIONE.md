@@ -54,5 +54,10 @@ Attiva anche la verifica in due passaggi sul tuo account Cloudflare.
 Nell'app: **Impostazioni → Sincronizzazione tra dispositivi → Il mio server**.
 Scrivi l'indirizzo del sito (per esempio `https://tuo-progetto.pages.dev`), premi **Continua** e accedi con email e password.
 
+## 6. Aggiorna la web app
+Quando esce una versione nuova, apri il tuo fork su GitHub e premi **Sync fork → Update branch**: Cloudflare ripubblica il sito da solo. I dati restano nel database. Se il sito era già aperto, chiudilo e riaprilo.
+
+Se usi le **persone**, aggiorna la web app e tutti i telefoni prima di creare la prima.
+
 ## Da sapere
 I dati sul server non sono cifrati con una tua chiave: li protegge l'accesso al sito. Chi conosce le tue credenziali o entra nel tuo account Cloudflare può leggerli.

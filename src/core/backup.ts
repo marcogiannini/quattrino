@@ -1,8 +1,8 @@
 import { categoryName, translator, type Key, type TFn } from '../i18n';
 import { centsToInput } from './money';
 import { DEFAULT_KDF_ITERATIONS, PassphraseCipher, CryptoError, isEncryptedBlob, utf8 } from './crypto';
-import { parseSnapshot, SnapshotError } from './snapshot';
-import type { Category, Snapshot, Transaction } from './types';
+import { outgoingSnapshot, parseSnapshot, SnapshotError } from './snapshot';
+import { SHARED_PERSON, type Category, type Person, type Snapshot, type Transaction } from './types';
 
 /**
  * Backup/ripristino su file, indipendente da qualsiasi cloud: può essere salvato in
@@ -29,9 +29,10 @@ export async function exportBackup(snapshot: Snapshot, opts: BackupOptions = {})
     accounts: activeOnly(snapshot.accounts),
     transfers: activeOnly(snapshot.transfers),
     goals: activeOnly(snapshot.goals),
+    people: activeOnly(snapshot.people),
   };
   const payload = utf8.enc(
-    JSON.stringify({ app: 'quattrino', format: 1, exportedAt: (opts.now?.() ?? new Date()).toISOString(), snapshot: clean }),
+    JSON.stringify({ app: 'quattrino', format: 1, exportedAt: (opts.now?.() ?? new Date()).toISOString(), snapshot: outgoingSnapshot(clean) }),
   );
   if (!opts.passphrase) return payload;
   return new PassphraseCipher(opts.passphrase, opts.iterations ?? DEFAULT_KDF_ITERATIONS).encrypt(payload);
@@ -85,10 +86,19 @@ const quote = (v: string): string => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '
  */
 const textCell = (v: string): string => quote(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
+/** Nome della persona di un movimento; null se non si usano le persone (la colonna allora non c'è). */
+export function personNames(people: readonly Person[], t: TFn): ((x: Transaction) => string) | null {
+  if (people.length === 0) return null;
+  const names = new Map(people.map((p) => [p.id, p.name]));
+  names.set(SHARED_PERSON, t('pe.shared'));
+  return (x) => (x.personId && names.get(x.personId)) || '';
+}
+
 /** CSV per Excel italiano: separatore ";", decimali con virgola, BOM UTF-8. Intestazioni e nomi nella lingua `t`. */
-export function transactionsToCsv(txs: readonly Transaction[], categories: readonly Category[], t: TFn = translator('it')): string {
+export function transactionsToCsv(txs: readonly Transaction[], categories: readonly Category[], t: TFn = translator('it'), people: readonly Person[] = []): string {
+  const who = personNames(people, t);
   const names = new Map(categories.map((c) => [c.id, categoryName(t, c)]));
-  const rows = [t('csv.header')];
+  const rows = [t('csv.header') + (who ? `;${quote(t('pe.person'))}` : '')];
   const payName = (x: Transaction) => (x.payment ? t(`pay.${x.payment}` as Key) : '');
   for (const x of [...txs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1))) {
     rows.push(
@@ -99,6 +109,7 @@ export function transactionsToCsv(txs: readonly Transaction[], categories: reado
         centsToInput(x.type === 'income' ? x.amountCents : -x.amountCents),
         payName(x),
         textCell(x.note),
+        ...(who ? [textCell(who(x))] : []),
       ].join(';'),
     );
   }

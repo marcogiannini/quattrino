@@ -1,6 +1,6 @@
 import { CryptoError, utf8 } from '../crypto';
 import type { Ledger } from '../ledger';
-import { parseSnapshot, SnapshotError } from '../snapshot';
+import { outgoingSnapshot, parseSnapshot, SnapshotError } from '../snapshot';
 import { EncryptedFileError } from './plainCodec';
 import type { RemoteStore } from './remote';
 
@@ -99,7 +99,7 @@ export class SyncEngine {
 
     let uploaded = false;
     if (needUpload) {
-      const blob = await this.cipher.encrypt(utf8.enc(JSON.stringify({ v: 1, snapshot })));
+      const blob = await this.cipher.encrypt(utf8.enc(JSON.stringify({ v: 1, snapshot: outgoingSnapshot(snapshot) })));
       await this.remote.write(own, blob);
       uploaded = true;
     }

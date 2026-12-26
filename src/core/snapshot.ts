@@ -6,6 +6,7 @@ import {
   TABLES,
   type Account,
   type Goal,
+  type Person,
   type Transfer,
   type Budget,
   type Category,
@@ -93,8 +94,8 @@ const day = (x: unknown, what: string): string => {
 
 export function parseSnapshot(x: unknown): Snapshot {
   if (!isObj(x)) return bad('Snapshot non valido');
-  // Sono accettati anche gli schemi 1 (senza ricorrenze), 2 (senza metodi di pagamento) e 3 (senza conti).
-  if (x.schema !== SCHEMA_VERSION && x.schema !== 1 && x.schema !== 2 && x.schema !== 3) {
+  // Sono accettati anche gli schemi 1 (senza ricorrenze), 2 (senza metodi di pagamento), 3 (senza conti) e 4 (senza persone).
+  if (x.schema !== SCHEMA_VERSION && x.schema !== 1 && x.schema !== 2 && x.schema !== 3 && x.schema !== 4) {
     if (typeof x.schema === 'number' && x.schema > SCHEMA_VERSION) {
       throw new SnapshotError('newer-schema', 'I dati provengono da una versione più recente dell’app.');
     }
@@ -118,6 +119,7 @@ export function parseSnapshot(x: unknown): Snapshot {
       ...pay(r),
       ...ref(r, 'accountId'),
       ...ref(r, 'receiptId'),
+      ...ref(r, 'personId'),
       ...tomb(r),
     };
   });
@@ -176,11 +178,12 @@ export function parseSnapshot(x: unknown): Snapshot {
             updatedAt: hlc(r.updatedAt, 'updatedAt'),
             ...pay(r),
             ...ref(r, 'accountId'),
+            ...ref(r, 'personId'),
             ...tomb(r),
           };
         });
 
-  const newer = x.schema === SCHEMA_VERSION;
+  const newer = x.schema >= 4;
   const accounts = !newer && x.accounts === undefined ? {} : table<Account>(x.accounts, 'accounts', (id, r) => ({
     id,
     name: str(r.name, 'name', 60),
@@ -213,6 +216,12 @@ export function parseSnapshot(x: unknown): Snapshot {
     };
   });
 
+  const people = x.schema < 5 && x.people === undefined ? {} : table<Person>(x.people, 'people', (id, r) => {
+    const color = str(r.color, 'color', 7);
+    if (!COLOR_RE.test(color)) bad('Colore non valido');
+    return { id, name: str(r.name, 'name', 60), color, updatedAt: hlc(r.updatedAt, 'updatedAt'), ...tomb(r) };
+  });
+
   const s = x.settings;
   if (!isObj(s)) return bad('Impostazioni non valide');
   const currency = str(s.currency, 'currency', 3);
@@ -225,7 +234,22 @@ export function parseSnapshot(x: unknown): Snapshot {
   }
   const settings: Settings = { currency, locale, updatedAt: hlc(s.updatedAt, 'settings.updatedAt') };
 
-  return { schema: SCHEMA_VERSION, transactions, categories, budgets, recurring, accounts, transfers, goals, settings };
+  return { schema: SCHEMA_VERSION, transactions, categories, budgets, recurring, accounts, transfers, goals, people, settings };
+}
+
+/**
+ * Ciò che esce dal dispositivo (sincronizzazione e backup). Finché nessuno usa le persone resta lo schema 4,
+ * così i dispositivi non ancora aggiornati continuano a leggerlo.
+ */
+export function outgoingSnapshot(s: Snapshot): Snapshot | (Omit<Snapshot, 'schema' | 'people'> & { schema: 4 }) {
+  const used =
+    Object.keys(s.people).length > 0 ||
+    Object.values(s.transactions).some((x) => x.personId) ||
+    Object.values(s.recurring).some((x) => x.personId);
+  if (used) return s;
+  const { people: _none, ...rest } = s;
+  void _none;
+  return { ...rest, schema: 4 };
 }
 
 /** Timestamp massimo presente nello snapshot (per far avanzare l'orologio locale). */

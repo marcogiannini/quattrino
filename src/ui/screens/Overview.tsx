@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { monthRange, todayISO } from '../../core/dates';
+import { myPerson } from '../People';
 import type { Ledger } from '../../core/ledger';
 import { budgetStatuses, frequentExpenses, totals, type BudgetStatus, type FrequentExpense } from '../../core/stats';
 import type { TFn } from '../../i18n';
@@ -59,7 +60,7 @@ export function Overview({
   const goals = ledger.goals().slice(0, 3);
   const lc = ledger.settings.locale;
   const quickAdd = (f: FrequentExpense) => {
-    const tx = ledger.addTransaction({ type: 'expense', amountCents: f.amountCents, categoryId: f.categoryId, date: today, note: f.note, ...(f.payment ? { payment: f.payment } : {}), ...(f.accountId && ledger.account(f.accountId) ? { accountId: f.accountId } : {}) });
+    const tx = ledger.addTransaction({ type: 'expense', amountCents: f.amountCents, categoryId: f.categoryId, date: today, note: f.note, ...(f.payment ? { payment: f.payment } : {}), ...(f.accountId && ledger.account(f.accountId) ? { accountId: f.accountId } : {}), personId: myPerson(ledger) || undefined });
     onQuickAdded?.(tx.id);
   };
 

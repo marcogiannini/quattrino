@@ -9,6 +9,7 @@ import type { PaymentMethod, Transaction, TxType } from '../core/types';
 import { categoryName } from '../i18n';
 import { Icon, Sheet, errorText, useT } from './common';
 import { CategoryPicker, PaymentPicker } from './pickers';
+import { PersonPicker, myPerson, personName } from './People';
 import { ReceiptField } from './Receipt';
 import { AccountSelect } from './screens/Accounts';
 
@@ -44,6 +45,8 @@ export function TransactionSheet({
     const last = tx ? tx.accountId : ledger.transactions().find((x) => x.accountId)?.accountId;
     return last && ledger.account(last) ? last : '';
   });
+  // Un movimento nuovo è di chi usa questo dispositivo.
+  const [personId, setPersonId] = useState(() => (tx ? (personName(ledger, t, tx.personId) ? tx.personId! : '') : myPerson(ledger)));
   const [receiptId, setReceiptId] = useState(tx?.receiptId);
   const [uploading, setUploading] = useState(false);
 
@@ -85,7 +88,7 @@ export function TransactionSheet({
     const cents = parseAmountToCents(amount);
     if (cents === null) return setError(t('sheet.amountInvalid'));
     try {
-      const data = { type, amountCents: cents, categoryId: effectiveCategory, date, note, payment, accountId: accountId || undefined, receiptId };
+      const data = { type, amountCents: cents, categoryId: effectiveCategory, date, note, payment, accountId: accountId || undefined, receiptId, personId: personId || undefined };
       if (tx) ledger.updateTransaction(tx.id, data);
       else if (parts.length) {
         const split = parts.map((p) => ({ ...data, receiptId: undefined, categoryId: p.categoryId, amountCents: parseAmountToCents(p.amount) ?? 0 }));
@@ -141,6 +144,7 @@ export function TransactionSheet({
             </button>
           </div>
         )}
+        <PersonPicker ledger={ledger} type={type} value={personId} onChange={setPersonId} />
         <PaymentPicker value={payment} onChange={setPayment} t={t} />
         <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         <div className="field">

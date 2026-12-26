@@ -34,7 +34,7 @@ export function duplicateTransactions(list: Transaction[], categories: Category[
   const name = catName(categories);
   return group(
     list,
-    (x) => JSON.stringify([x.type, x.amountCents, x.date, x.note.trim().toLowerCase(), name(x.categoryId)]),
+    (x) => JSON.stringify([x.type, x.amountCents, x.date, x.note.trim().toLowerCase(), name(x.categoryId), x.personId ?? '']),
     // Prima (quindi conservate) le voci con scontrino, poi le più vecchie.
     (x) => `${x.receiptId ? 0 : 1}|${x.createdAt}|${x.id}`,
   ).sort((a, b) => b.items[0]!.date.localeCompare(a.items[0]!.date));

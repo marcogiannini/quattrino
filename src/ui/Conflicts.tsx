@@ -4,6 +4,7 @@ import type { AnyRecord, ConflictEntry } from '../core/types';
 import { categoryName, type TFn } from '../i18n';
 import { money, useT } from './common';
 import { paymentName } from './pickers';
+import { personName } from './People';
 
 /** Campi leggibili di un record, per confrontare le due versioni di un conflitto. */
 function describe(ledger: Ledger, t: TFn, record: AnyRecord): [string, string][] {
@@ -19,6 +20,7 @@ function describe(ledger: Ledger, t: TFn, record: AnyRecord): [string, string][]
   if (typeof r.note === 'string') add('note', r.note);
   if (typeof r.payment === 'string') add('payment', paymentName(t, r.payment as Parameters<typeof paymentName>[1]));
   if (typeof r.accountId === 'string') add('accountId', ledger.account(r.accountId)?.name ?? '');
+  if (typeof r.personId === 'string') add('personId', personName(ledger, t, r.personId));
   if (r.receiptId) add('receiptId', t('rx.label'));
   if (r.archived) add('archived', t('sy.archived'));
   return out;

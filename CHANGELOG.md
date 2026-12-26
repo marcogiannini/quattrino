@@ -2,6 +2,17 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.7.0] — 2026-12-26
+
+### Aggiunto
+
+- Persone: chi usa Quattrino in famiglia con lo stesso accesso può segnare chi ha pagato ogni spesa, oppure «Famiglia». Ogni dispositivo ricorda chi lo usa; ci sono il filtro nei movimenti, il totale per persona nelle statistiche, l'assegnazione in blocco dei movimenti già registrati e la colonna «Persona» nelle esportazioni.
+- Una scheda nel tutorial iniziale, mostrata una volta anche a chi usa già l'app.
+
+### Compatibilità
+
+- Il formato dei dati passa dal 4 al 5 solo quando si crea la prima persona. Da quel momento i dispositivi non aggiornati continuano a funzionare, ma non vedono le modifiche degli altri finché non si aggiornano.
+
 ## [1.6.2] — 2026-12-26
 
 ### Modificato

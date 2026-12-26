@@ -1,5 +1,6 @@
 import { Conflicts } from '../Conflicts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { PeoplePanel } from '../People';
 import { transactionsToXlsx } from '../../core/xlsxExport';
 import { BackupError, exportBackup, readBackup, transactionsToCsv } from '../../core/backup';
 import type { Ledger } from '../../core/ledger';
@@ -280,7 +281,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
 
   const doCsv = async () => {
     try {
-      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.csv`, transactionsToCsv(ledger.transactions(), ledger.categories(), t), 'text/csv;charset=utf-8');
+      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.csv`, transactionsToCsv(ledger.transactions(), ledger.categories(), t, ledger.people()), 'text/csv;charset=utf-8');
       setMsg({ ok: true, text: t('bk.csvSaved') });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e, ledger) });
@@ -289,7 +290,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
 
   const doXlsx = async () => {
     try {
-      const bytes = transactionsToXlsx(ledger.transactions(), ledger.categories(), t);
+      const bytes = transactionsToXlsx(ledger.transactions(), ledger.categories(), t, ledger.people());
       await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.xlsx`, bytes as BlobPart, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       setMsg({ ok: true, text: t('bk.xlsxSaved') });
     } catch (e) {
@@ -501,6 +502,7 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: L
       </div>
       <AccountPanel ledger={ledger} sync={sync} />
       {secure && <SecurityPanel ledger={ledger} secure={secure} sync={sync} />}
+      <PeoplePanel ledger={ledger} />
       <AccountsPanel ledger={ledger} />
       <RecurringPanel ledger={ledger} />
       <Categories ledger={ledger} />

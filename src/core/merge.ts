@@ -41,7 +41,14 @@ function mergeTable<T extends AnyRecord>(
       changed = true;
       continue;
     }
-    if (l.updatedAt === r.updatedAt) continue;
+    if (l.updatedAt === r.updatedAt) {
+      // Stessa occorrenza di una ricorrenza creata anche da una versione che non conosce le persone: si tiene l'etichetta.
+      if (!('personId' in l) && 'personId' in r) {
+        merged[id] = r;
+        changed = true;
+      }
+      continue;
+    }
     const remoteWins = r.updatedAt > l.updatedAt;
     if (l.updatedAt > lastSync && r.updatedAt > lastSync && !sameContent(l, r)) {
       conflicts.push({

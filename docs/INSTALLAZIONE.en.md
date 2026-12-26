@@ -54,5 +54,10 @@ Also turn on two-step verification on your Cloudflare account.
 In the app: **Settings → Sync across devices → My server**.
 Type the site address (for example `https://your-project.pages.dev`), press **Continue** and sign in with email and password.
 
+## 6. Update the web app
+When a new version is out, open your fork on GitHub and press **Sync fork → Update branch**: Cloudflare republishes the site by itself. Your data stays in the database. If the site was already open, close it and open it again.
+
+If you use **people**, update the web app and every phone before creating the first one.
+
 ## Good to know
 Data on the server is not encrypted with a key of yours: the site sign-in protects it. Anyone who knows your credentials or gets into your Cloudflare account can read it.

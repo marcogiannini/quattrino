@@ -4,7 +4,10 @@
  * Gli importi sono interi in centesimi: niente numeri in virgola mobile.
  */
 
-export const SCHEMA_VERSION = 4 as const;
+export const SCHEMA_VERSION = 5 as const;
+
+/** Persona speciale per le spese comuni: esiste sempre, non è un record. */
+export const SHARED_PERSON = 'shared';
 
 export type Hlc = string;
 export type TxType = 'income' | 'expense';
@@ -40,6 +43,14 @@ export interface Transaction extends Stamped {
   accountId?: string;
   /** Foto dello scontrino conservata a parte (vedi storage/receipts.ts). */
   receiptId?: string;
+  /** Chi ha pagato (o incassato): id di una persona oppure SHARED_PERSON. */
+  personId?: string;
+}
+
+/** Persona della famiglia: un'etichetta sui movimenti, non un account. */
+export interface Person extends Stamped {
+  name: string;
+  color: string;
 }
 
 /** Conto (contanti, banca, carta). Il saldo parte da `openingCents` alla data `since`. */
@@ -86,6 +97,7 @@ export interface RecurringRule extends Stamped {
   endDate: string | null;
   payment?: PaymentMethod;
   accountId?: string;
+  personId?: string;
 }
 
 export interface Category extends Stamped {
@@ -123,12 +135,14 @@ export interface Snapshot {
   accounts: Record<string, Account>;
   transfers: Record<string, Transfer>;
   goals: Record<string, Goal>;
+  /** Novità dello schema 5: persone. */
+  people: Record<string, Person>;
   settings: Settings;
 }
 
-export type TableName = 'transactions' | 'categories' | 'budgets' | 'recurring' | 'accounts' | 'transfers' | 'goals';
-export const TABLES: readonly TableName[] = ['transactions', 'categories', 'budgets', 'recurring', 'accounts', 'transfers', 'goals'];
-export type AnyRecord = Transaction | Category | Budget | RecurringRule | Account | Transfer | Goal;
+export type TableName = 'transactions' | 'categories' | 'budgets' | 'recurring' | 'accounts' | 'transfers' | 'goals' | 'people';
+export const TABLES: readonly TableName[] = ['transactions', 'categories', 'budgets', 'recurring', 'accounts', 'transfers', 'goals', 'people'];
+export type AnyRecord = Transaction | Category | Budget | RecurringRule | Account | Transfer | Goal | Person;
 
 export interface ConflictEntry {
   table: TableName;

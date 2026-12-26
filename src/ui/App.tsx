@@ -15,7 +15,7 @@ import { TransactionSheet } from './TransactionSheet';
 import { BillSplit, type BillDraft } from './BillSplit';
 import { useSync } from './useSync';
 import { useNewVersion } from './useNewVersion';
-import { Tutorial, tutorialWanted } from './Tutorial';
+import { News, Tutorial, newsWanted, tutorialWanted } from './Tutorial';
 
 type Tab = 'home' | 'tx' | 'stats' | 'budget' | 'settings';
 const TABS: { id: Tab; key: Key; icon: IconName }[] = [
@@ -76,6 +76,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   const [sheet, setSheet] = useState<{ tx?: Transaction; draft?: BillDraft } | null>(null);
   const [bill, setBill] = useState(false);
   const [tutorial, setTutorial] = useState(() => tutorialWanted(ledger));
+  const [news, setNews] = useState(() => newsWanted(ledger));
   const [toast, setToast] = useState<{ msg: string; undo: () => void } | null>(null);
 
   useEffect(() => {
@@ -188,6 +189,17 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
 
       {tutorial && !sheet && <Tutorial ledger={ledger} onClose={() => setTutorial(false)} />}
 
+      {news && !tutorial && !sheet && !bill && (
+        <News
+          ledger={ledger}
+          onClose={() => setNews(false)}
+          onOpen={() => {
+            setNews(false);
+            setTab('settings');
+            setTimeout(() => document.getElementById('people')?.scrollIntoView({ block: 'start' }), 50);
+          }}
+        />
+      )}
       {bill && (
         <BillSplit
           ledger={ledger}

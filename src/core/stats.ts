@@ -85,6 +85,28 @@ export function sumByPayment(txs: readonly Transaction[], type: TxType, from: st
     .sort((a, b) => b.totalCents - a.totalCents || String(a.payment).localeCompare(String(b.payment)));
 }
 
+export interface PersonTotal {
+  /** undefined = movimenti senza persona (o di una persona eliminata) */
+  personId: string | undefined;
+  totalCents: number;
+  share: number;
+}
+
+/** Totali per persona, dal più alto. `known` = persone esistenti (le altre contano come "senza persona"). */
+export function sumByPerson(txs: readonly Transaction[], known: ReadonlySet<string>, type: TxType, from: string, to: string): PersonTotal[] {
+  const acc = new Map<string | undefined, number>();
+  let grand = 0;
+  for (const t of txs) {
+    if (t.type !== type || !inRange(t, from, to)) continue;
+    const id = t.personId && known.has(t.personId) ? t.personId : undefined;
+    acc.set(id, (acc.get(id) ?? 0) + t.amountCents);
+    grand += t.amountCents;
+  }
+  return [...acc.entries()]
+    .map(([personId, totalCents]) => ({ personId, totalCents, share: totalCents / grand }))
+    .sort((a, b) => b.totalCents - a.totalCents || String(a.personId).localeCompare(String(b.personId)));
+}
+
 /** Serie mensile entrate/uscite; i mesi senza movimenti compaiono a zero. */
 export function monthlySeries(txs: readonly Transaction[], fromMonth: string, toMonth: string): MonthPoint[] {
   const map = new Map<string, MonthPoint>(

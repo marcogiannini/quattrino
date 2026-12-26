@@ -1,5 +1,8 @@
 /** Messaggi d’errore del nucleo (in italiano) → [francese, spagnolo, tedesco]. */
 export const CORE_OTHER: Record<string, Record<'fr' | 'es' | 'de', string>> = {
+  'Il nome della persona deve avere da 1 a 40 caratteri.': { fr: "Le nom de la personne doit comporter de 1 à 40 caractères.", es: "El nombre de la persona debe tener entre 1 y 40 caracteres.", de: "Der Name der Person muss 1 bis 40 Zeichen lang sein." },
+  'Esiste già una persona con questo nome.': { fr: "Une personne porte déjà ce nom.", es: "Ya existe una persona con este nombre.", de: "Eine Person mit diesem Namen gibt es bereits." },
+  'Persona non trovata.': { fr: "Personne introuvable.", es: "Persona no encontrada.", de: "Person nicht gefunden." },
   'Movimento non trovato.': { fr: 'Opération introuvable.', es: 'Movimiento no encontrado.', de: 'Buchung nicht gefunden.' },
   'Categoria non trovata.': { fr: 'Catégorie introuvable.', es: 'Categoría no encontrada.', de: 'Kategorie nicht gefunden.' },
   'Ricorrenza non trovata.': { fr: 'Récurrence introuvable.', es: 'Recurrente no encontrado.', de: 'Dauerbuchung nicht gefunden.' },

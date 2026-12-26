@@ -7,6 +7,7 @@ import { nextOccurrence, occurrenceDates } from '../../core/recurring';
 import type { Frequency, PaymentMethod, RecurringRule, TxType } from '../../core/types';
 import { CategoryDot, Sheet, categoryName, errorText, money, useT } from '../common';
 import { CategoryPicker, PaymentPicker, paymentName } from '../pickers';
+import { PersonPicker, myPerson, personName } from '../People';
 import { AccountSelect } from './Accounts';
 import { confirmAction } from '../files';
 
@@ -23,6 +24,7 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
   const [payment, setPayment] = useState<PaymentMethod | undefined>(rule?.payment);
   const [error, setError] = useState('');
   const [accountId, setAccountId] = useState(rule?.accountId ?? '');
+  const [personId, setPersonId] = useState(() => (rule ? (personName(ledger, t, rule.personId) ? rule.personId! : '') : myPerson(ledger)));
 
   const options = useMemo(() => {
     const order = new Map(DEFAULT_CATEGORIES.map((c, i) => [c.id, i]));
@@ -45,8 +47,8 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
     const cents = parseAmountToCents(amount);
     if (cents === null) return setError(t('sheet.amountInvalid'));
     try {
-      if (rule) ledger.updateRecurring(rule.id, { amountCents: cents, categoryId: effective, note, endDate: end || null, payment, accountId: accountId || undefined });
-      else ledger.addRecurring({ type, amountCents: cents, categoryId: effective, note, frequency, startDate: start, endDate: end || null, payment, accountId: accountId || undefined });
+      if (rule) ledger.updateRecurring(rule.id, { amountCents: cents, categoryId: effective, note, endDate: end || null, payment, accountId: accountId || undefined, personId: personId || undefined });
+      else ledger.addRecurring({ type, amountCents: cents, categoryId: effective, note, frequency, startDate: start, endDate: end || null, payment, accountId: accountId || undefined, personId: personId || undefined });
       onClose();
     } catch (err) {
       setError(errorText(err, ledger));
@@ -65,6 +67,7 @@ function RecurringSheet({ ledger, rule, onClose }: { ledger: Ledger; rule?: Recu
           <input inputMode="decimal" autoFocus placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <CategoryPicker options={options} value={effective} onChange={setCategoryId} t={t} label={t('sheet.category')} />
+        <PersonPicker ledger={ledger} type={type} value={personId} onChange={setPersonId} />
         <PaymentPicker value={payment} onChange={setPayment} t={t} />
         <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         <label>
@@ -140,6 +143,7 @@ export function RecurringPanel({ ledger }: { ledger: Ledger }) {
                     {' '}· {t(`rc.f.${r.frequency}`)} · {next ? t('rc.next', { date: dateLabel(next, lc) }) : t('rc.ended')}
                     {r.endDate && next ? ` · ${t('rc.until', { date: dateLabel(r.endDate, lc) })}` : ''}
                     {r.payment ? ` · ${paymentName(t, r.payment)}` : ''}
+                    {personName(ledger, t, r.personId) ? ` · ${personName(ledger, t, r.personId)}` : ''}
                     {r.note ? ` · ${r.note}` : ''}
                   </span>
                 </span>

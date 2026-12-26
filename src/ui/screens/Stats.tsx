@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { addMonths, monthLabel } from '../../core/dates';
 import type { Ledger } from '../../core/ledger';
-import { monthlySeries, sumByCategory, sumByPayment, totals } from '../../core/stats';
+import { monthlySeries, sumByCategory, sumByPayment, sumByPerson, totals } from '../../core/stats';
 import type { TxType } from '../../core/types';
 import { MonthNav, money, useT } from '../common';
 import { CompareCards } from './Compare';
-import { CategoryBars, MonthlyChart, PaymentBars } from '../charts';
+import { CategoryBars, MonthlyChart, PaymentBars, PersonBars } from '../charts';
 
 type Period = 'month' | 'last3' | 'last6' | 'last12' | 'year';
 
@@ -34,9 +34,10 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
       tot: totals(txs, range.from, range.to),
       rows: sumByCategory(txs, type, range.from, range.to),
       pays: sumByPayment(txs, type, range.from, range.to),
+      people: sumByPerson(txs, ledger.personIds(), type, range.from, range.to),
       series,
     };
-  }, [txs, period, type, month, from, to]);
+  }, [ledger, txs, period, type, month, from, to]);
 
   const loc = ledger.settings.locale;
   const label = from === to ? monthLabel(from, loc) : `${monthLabel(from, loc)} – ${monthLabel(to, loc)}`;
@@ -77,6 +78,13 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
         </div>
         <CategoryBars ledger={ledger} rows={data.rows} />
       </div>
+
+      {ledger.people().length > 0 && (
+        <div className="card">
+          <h2>{t('pe.stats')}</h2>
+          <PersonBars ledger={ledger} rows={data.people} />
+        </div>
+      )}
 
       <div className="card">
         <h2>{t('st.byPayment')}</h2>

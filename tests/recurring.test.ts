@@ -142,10 +142,10 @@ describe('migrazione dallo schema 1 (app 0.1.x)', () => {
     delete state.snapshot.recurring;
     await storage.save(state as never);
     const ledger = await Ledger.open(storage);
-    expect(ledger.getSnapshot().schema).toBe(4);
+    expect(ledger.getSnapshot().schema).toBe(5);
     expect(ledger.transactions()).toHaveLength(1);
     expect(ledger.recurring()).toEqual([]);
-    expect((await storage.load())!.snapshot.schema).toBe(4);
+    expect((await storage.load())!.snapshot.schema).toBe(5);
   });
 
   it('accetta backup/snapshot schema 1 e rifiuta schemi futuri', async () => {

@@ -54,5 +54,10 @@ Aktiviere auch die Bestätigung in zwei Schritten für dein Cloudflare-Konto.
 In der App: **Einstellungen → Synchronisierung zwischen Geräten → Mein Server**.
 Gib die Adresse der Website ein (zum Beispiel `https://dein-projekt.pages.dev`), tippe auf **Weiter** und melde dich mit E-Mail und Passwort an.
 
+## 6. Die Web-App aktualisieren
+Wenn eine neue Version erscheint, öffne deinen Fork auf GitHub und klicke auf **Sync fork → Update branch**: Cloudflare veröffentlicht die Website von selbst neu. Die Daten bleiben in der Datenbank. War die Website schon offen, schließe sie und öffne sie erneut.
+
+Wenn ihr **Personen** nutzt, aktualisiert die Web-App und alle Handys, bevor ihr die erste anlegt.
+
 ## Gut zu wissen
 Die Daten auf dem Server sind nicht mit einem eigenen Schlüssel verschlüsselt: Geschützt werden sie durch die Anmeldung. Wer deine Zugangsdaten kennt oder in dein Cloudflare-Konto gelangt, kann sie lesen.
