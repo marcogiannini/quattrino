@@ -12,6 +12,7 @@ import { SettingsScreen } from './screens/Settings';
 import { StatsScreen } from './screens/Stats';
 import { TransactionsScreen } from './screens/Transactions';
 import { TransactionSheet } from './TransactionSheet';
+import { BillSplit, type BillDraft } from './BillSplit';
 import { useSync } from './useSync';
 import { useNewVersion } from './useNewVersion';
 import { Tutorial, tutorialWanted } from './Tutorial';
@@ -72,7 +73,8 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   useAutoLock(ledger, secure);
   const [tab, setTab] = useState<Tab>('home');
   const [month, setMonth] = useState(() => monthOf(todayISO()));
-  const [sheet, setSheet] = useState<{ tx?: Transaction } | null>(null);
+  const [sheet, setSheet] = useState<{ tx?: Transaction; draft?: BillDraft } | null>(null);
+  const [bill, setBill] = useState(false);
   const [tutorial, setTutorial] = useState(() => tutorialWanted(ledger));
   const [toast, setToast] = useState<{ msg: string; undo: () => void } | null>(null);
 
@@ -89,9 +91,11 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   // Scorciatoia sull'icona dell'app (manifest): apre subito un nuovo movimento.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('new')) return;
-    setSheet({});
+    if (!url.searchParams.has('new') && !url.searchParams.has('split')) return;
+    if (url.searchParams.has('split')) setBill(true);
+    else setSheet({});
     url.searchParams.delete('new');
+    url.searchParams.delete('split');
     window.history.replaceState(null, '', url);
   }, []);
 
@@ -99,14 +103,14 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || sheet) return;
+      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || sheet || bill) return;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       e.preventDefault();
       setSheet({});
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [sheet]);
+  }, [sheet, bill]);
 
   const edit = (tx: Transaction) => setSheet({ tx });
   const syncLabel =
@@ -148,7 +152,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
           </div>
         )}
         {tab === 'home' && (
-          <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')}
+          <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onOpenBill={() => setBill(true)} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')}
             onOpenBackup={() => {
               setTab('settings');
               setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
@@ -184,10 +188,22 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
 
       {tutorial && !sheet && <Tutorial ledger={ledger} onClose={() => setTutorial(false)} />}
 
+      {bill && (
+        <BillSplit
+          ledger={ledger}
+          keepLocal={!secure?.enabled}
+          onClose={() => setBill(false)}
+          onRecord={(draft) => {
+            setBill(false);
+            setSheet({ draft });
+          }}
+        />
+      )}
       {sheet && (
         <TransactionSheet
           ledger={ledger}
           tx={sheet.tx}
+          draft={sheet.draft}
           direct={sync.direct}
           keepLocal={!secure?.enabled}
           onClose={() => setSheet(null)}

@@ -39,6 +39,7 @@ Il codice è in [marcogiannini/quattrino-android](https://github.com/marcogianni
 - Scorciatoia "Nuova spesa" tenendo premuta l'icona dell'app, sui sistemi che la supportano (Android; di norma non iPhone).
 - Copie giornaliere sul server, da ripristinare in caso di errore.
 - Categoria suggerita dalla nota, spese divise su più categorie, esportazione in Excel.
+- Dividi il conto: quota a testa con mancia, o comitiva con chi ha pagato cosa e chi deve dare quanto a chi.
 - Statistiche, riepilogo del mese e confronto con l'anno precedente.
 - Importazione da CSV ed Excel (`.xlsx`) con anteprima e controllo dei doppioni.
 - Backup e ripristino su file (anche cifrato) ed esportazione CSV.

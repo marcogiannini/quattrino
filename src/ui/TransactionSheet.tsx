@@ -15,6 +15,7 @@ import { AccountSelect } from './screens/Accounts';
 export function TransactionSheet({
   ledger,
   tx,
+  draft,
   onClose,
   onDeleted,
   direct,
@@ -22,6 +23,8 @@ export function TransactionSheet({
 }: {
   ledger: Ledger;
   tx?: Transaction;
+  /** Valori proposti per un movimento nuovo (es. la propria quota di un conto diviso). */
+  draft?: { amountCents: number; note: string };
   onClose: () => void;
   onDeleted: (id: string) => void;
   /** Sito con accesso: si possono allegare foto. */
@@ -30,9 +33,9 @@ export function TransactionSheet({
 }) {
   const t = useT(ledger);
   const [type, setType] = useState<TxType>(tx?.type ?? 'expense');
-  const [amount, setAmount] = useState(tx ? centsToInput(tx.amountCents) : '');
+  const [amount, setAmount] = useState(tx ? centsToInput(tx.amountCents) : draft ? centsToInput(draft.amountCents) : '');
   const [date, setDate] = useState(tx?.date ?? todayISO());
-  const [note, setNote] = useState(tx?.note ?? '');
+  const [note, setNote] = useState(tx?.note ?? draft?.note ?? '');
   // Per un movimento nuovo si propone l'ultimo metodo usato: di solito si paga sempre allo stesso modo.
   const [payment, setPayment] = useState<PaymentMethod | undefined>(tx ? tx.payment : ledger.transactions()[0]?.payment);
   const [error, setError] = useState('');

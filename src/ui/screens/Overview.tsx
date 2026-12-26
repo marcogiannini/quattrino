@@ -7,7 +7,7 @@ import type { Transaction } from '../../core/types';
 import { accountBalance, goalStatus, upcoming } from '../../core/planning';
 import { dateLabel } from '../../core/dates';
 import { backupDue, snoozeBackup } from '../reminders';
-import { MonthNav, categoryName, money, moneyParts, useT } from '../common';
+import { Icon, MonthNav, categoryName, money, moneyParts, useT } from '../common';
 import { budgetName } from './Budget';
 import { TxRow } from './Transactions';
 
@@ -17,6 +17,7 @@ export function Overview({
   onMonth,
   onEdit,
   onOpenBudget,
+  onOpenBill,
   onOpenTransactions,
   onOpenBackup,
   onQuickAdded,
@@ -27,6 +28,7 @@ export function Overview({
   onMonth: (m: string) => void;
   onEdit: (tx: Transaction) => void;
   onOpenBudget: () => void;
+  onOpenBill?: () => void;
   onOpenTransactions: () => void;
   onOpenBackup?: () => void;
   onQuickAdded?: (id: string) => void;
@@ -70,6 +72,7 @@ export function Overview({
           <div className="cap">{t('ov.balance')}</div>
           <div className="bignum num">{bal.main}<small>{bal.rest}</small></div>
         </section>
+        <button type="button" className="chip billopen" onClick={onOpenBill}><Icon name="users" size={18} /> {t('bill.open')}</button>
         {needBackup && (
           <div className="notice">
             <span>{t('ov.backupDue')}</span>

@@ -30,6 +30,12 @@
   ],
   "shortcuts": [
     {
+      "name": "Dividi il conto",
+      "short_name": "Dividi",
+      "url": "./?split=1",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
       "name": "Nuova spesa",
       "short_name": "Nuova spesa",
       "url": "./?new=1",

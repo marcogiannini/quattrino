@@ -2,6 +2,13 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.6.0] — 2026-12-26
+
+### Aggiunto
+
+- Dividi il conto: quota a testa con mancia, oppure comitiva con nomi, spese e riepilogo di chi dà quanto a chi. Si registra solo la propria quota e il riepilogo si può condividere.
+- Nei conflitti di sincronizzazione si vedono la versione tenuta e quella scartata, con le differenze evidenziate, e c'è «Ignora tutti».
+
 ## [1.5.0] — 2026-12-25
 
 ### Aggiunto

@@ -618,6 +618,11 @@ export class Ledger {
     this.put(entry.table, { ...loser, updatedAt: this.clock.tick() } as AnyRecord);
   }
 
+  dismissAllConflicts(): void {
+    this.state.conflictLog = [];
+    this.touch(false);
+  }
+
   dismissConflict(index: number): void {
     this.state.conflictLog = this.state.conflictLog.filter((_, i) => i !== index);
     this.touch(false);

@@ -1,3 +1,4 @@
+import { Conflicts } from '../Conflicts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { transactionsToXlsx } from '../../core/xlsxExport';
 import { BackupError, exportBackup, readBackup, transactionsToCsv } from '../../core/backup';
@@ -155,21 +156,7 @@ function SyncPanel({ ledger, sync }: { ledger: Ledger; sync: SyncUi }) {
     }
   };
 
-  const conflicts = state.conflictLog.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <h3>{t('sy.conflicts')}</h3>
-          <p className="muted small">{t('sy.conflictsHelp')}</p>
-          <ul className="list">
-            {state.conflictLog.map((c, i) => (
-              <li key={`${c.table}-${c.id}-${c.detectedAt}`}>
-                <span className="grow small">{t(`sy.t.${c.table}`)} · {t(`sy.won.${c.winner}`)}</span>
-                <button className="btn" onClick={() => ledger.restoreConflict(i)}>{t('sy.restoreOther')}</button>
-                <button className="btn" onClick={() => ledger.dismissConflict(i)}>{t('sy.ignore')}</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
+  const conflicts = <Conflicts ledger={ledger} log={state.conflictLog} />;
 
   if (sync.direct) {
     return (
