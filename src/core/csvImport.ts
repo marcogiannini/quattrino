@@ -9,6 +9,8 @@ import type { Category, PaymentMethod, Transaction, TxType } from './types';
  */
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+/** File che si possono importare insieme. */
+export const MAX_IMPORT_FILES = 20;
 export const MAX_IMPORT_ROWS = 20_000;
 
 export type DateOrder = 'dmy' | 'mdy';
@@ -208,6 +210,7 @@ export interface ImportItem {
   categoryId: string | null;
   /** Nome della categoria da creare quando categoryId è null. */
   newCategory?: string;
+  accountId?: string;
   duplicate: boolean;
 }
 
@@ -243,10 +246,95 @@ export interface PlanOptions {
   aliases?: ReadonlyMap<string, string>;
   /** Abbinamenti scelti dall'utente per le categorie non riconosciute (mappingKey → id di categoria). */
   mapping?: ReadonlyMap<string, string>;
+  /** Conto di ogni riga (posizione nella tabella → id), se l'utente l'ha scelto. */
+  accountOf?: (row: number) => string | undefined;
+  /** Conti esistenti: un movimento di un conto eliminato vale come senza conto. */
+  accountIds?: ReadonlySet<string>;
+  /** Movimenti che stanno per entrare dai file precedenti della stessa importazione. */
+  previous?: readonly ImportItem[];
 }
 
-const keyOf = (t: { date: string; type: TxType; amountCents: number; categoryId: string; note: string }): string =>
-  `${t.date}|${t.type}|${t.amountCents}|${t.categoryId}|${t.note}`;
+const catKey = (type: TxType, id: string | null, name = ''): string => id ?? `new|${type}|${name.toLowerCase()}`;
+
+interface Known {
+  account: string;
+  category: string;
+}
+
+/**
+ * Movimenti con cui confrontare le righe del file. Ognuno vale per una riga sola: due righe uguali
+ * nello stesso file sono due movimenti veri, reimportare lo stesso file non ne aggiunge.
+ */
+class KnownMovements {
+  private readonly map = new Map<string, Known[]>();
+
+  private key(x: { date: string; type: TxType; amountCents: number; note: string }): string {
+    return `${x.date}|${x.type}|${x.amountCents}|${x.note.trim().replace(/\s+/g, ' ').toLowerCase()}`;
+  }
+
+  add(x: { date: string; type: TxType; amountCents: number; note: string }, known: Known): void {
+    const k = this.key(x);
+    const list = this.map.get(k);
+    if (list) list.push(known);
+    else this.map.set(k, [known]);
+  }
+
+  /** Vero se il movimento c'è già. `category` si indica solo quando deve coincidere. */
+  take(x: { date: string; type: TxType; amountCents: number; note: string }, account: string, category: string | null): boolean {
+    const list = this.map.get(this.key(x));
+    if (!list) return false;
+    const ok = (k: Known) => category === null || k.category === category;
+    let i = list.findIndex((k) => k.account === account && ok(k));
+    // Chi non ha un conto può essere lo stesso movimento importato prima di sceglierlo.
+    if (i === -1) i = list.findIndex((k) => (k.account === '' || account === '') && ok(k));
+    if (i === -1) return false;
+    list.splice(i, 1);
+    return true;
+  }
+}
+
+/** Le categorie nuove che servono a questi movimenti, una volta ciascuna. */
+export function categoriesToCreate(items: readonly ImportItem[]): { name: string; kind: TxType }[] {
+  const fresh = new Map<string, { name: string; kind: TxType }>();
+  for (const i of items) {
+    if (!i.newCategory) continue;
+    const k = catKey(i.type, null, i.newCategory);
+    if (!fresh.has(k)) fresh.set(k, { name: i.newCategory, kind: i.type });
+  }
+  return [...fresh.values()];
+}
+
+export interface ImportFile {
+  parsed: ParsedCsv;
+  cols: ColumnMap;
+  dateOrder: DateOrder;
+  accountOf?: (row: number) => string | undefined;
+}
+
+/**
+ * Pianifica più file insieme. Ogni file si confronta con i movimenti già presenti e con quelli dei file
+ * precedenti: così due estratti che si sovrappongono non raddoppiano i giorni in comune.
+ */
+export function planFiles(
+  files: readonly ImportFile[],
+  categories: readonly Category[],
+  existing: readonly Transaction[],
+  opts: Omit<PlanOptions, 'dateOrder' | 'accountOf' | 'previous'>,
+): ImportPlan[] {
+  const previous: ImportItem[] = [];
+  return files.map((f) => {
+    const plan = planImport(f.parsed, f.cols, categories, existing, { ...opts, dateOrder: f.dateOrder, accountOf: f.accountOf, previous });
+    for (const i of plan.items) if (!i.duplicate) previous.push(i);
+    return plan;
+  });
+}
+
+/** Le categorie da abbinare di tutti i file, senza ripetizioni. */
+export function allUnmatched(plans: readonly ImportPlan[]): UnmatchedCategory[] {
+  const out = new Map<string, UnmatchedCategory>();
+  for (const u of plans.flatMap((p) => p.unmatched)) out.set(u.key, { ...u, count: u.count + (out.get(u.key)?.count ?? 0) });
+  return [...out.values()];
+}
 
 export function planImport(
   parsed: ParsedCsv,
@@ -268,16 +356,16 @@ export function planImport(
   const fallback = (t: TxType): Category | undefined =>
     active.find((c) => c.id === (t === 'income' ? 'cat-altre-entrate' : 'cat-altro-spese')) ?? active.find((c) => fits(c, t));
 
-  const budget = new Map<string, number>();
+  const known = new KnownMovements();
   for (const t of existing) {
     if (t.deleted) continue;
-    const k = keyOf(t);
-    budget.set(k, (budget.get(k) ?? 0) + 1);
+    const account = t.accountId && (opts.accountIds?.has(t.accountId) ?? true) ? t.accountId : '';
+    known.add(t, { account, category: t.categoryId });
   }
+  for (const i of opts.previous ?? []) known.add(i, { account: i.accountId ?? '', category: catKey(i.type, i.categoryId, i.newCategory) });
 
   const items: ImportItem[] = [];
   const errors: ImportError[] = [];
-  const fresh = new Map<string, TxType>();
   const unmatched = new Map<string, UnmatchedCategory>();
   const rows = parsed.rows.slice(0, MAX_IMPORT_ROWS);
 
@@ -317,26 +405,19 @@ export function planImport(
     if (found) categoryId = found.id;
     else if (catName !== '' && opts.unknownCategory === 'create' && catName.length <= 40) {
       newCategory = catName;
-      const key = `${type}|${catName.toLowerCase()}`;
-      if (!fresh.has(key)) fresh.set(key, type);
     } else {
       const fb = fallback(type);
       if (!fb) return fail('category-kind');
       categoryId = fb.id;
     }
 
-    const dup = categoryId !== null && (budget.get(keyOf({ date, type, amountCents: amt.cents, categoryId, note })) ?? 0) > 0;
-    if (dup) {
-      const k = keyOf({ date, type, amountCents: amt.cents, categoryId: categoryId!, note });
-      budget.set(k, budget.get(k)! - 1);
-    }
+    const accountId = opts.accountOf?.(i) || undefined;
+    // La categoria può essere stata cambiata dopo: conta solo se manca la nota e il file ne indica una.
+    const sameCategory = note.trim() === '' && catName !== '' ? catKey(type, categoryId, newCategory) : null;
+    const dup = known.take({ date, type, amountCents: amt.cents, note }, accountId ?? '', sameCategory);
     const payment = parsePayment(cell(cols.payment));
-    items.push({ line, type, amountCents: amt.cents, date, note, ...(payment ? { payment } : {}), categoryId, ...(newCategory ? { newCategory } : {}), duplicate: dup });
+    items.push({ line, type, amountCents: amt.cents, date, note, ...(payment ? { payment } : {}), categoryId, ...(newCategory ? { newCategory } : {}), ...(accountId ? { accountId } : {}), duplicate: dup });
   });
 
-  const newCategories = [...fresh.entries()].map(([k, kind]) => ({
-    name: items.find((x) => x.newCategory && `${x.type}|${x.newCategory.toLowerCase()}` === k)!.newCategory!,
-    kind,
-  }));
-  return { items, errors, newCategories, unmatched: [...unmatched.values()], truncated: parsed.rows.length > MAX_IMPORT_ROWS };
+  return { items, errors, newCategories: categoriesToCreate(items), unmatched: [...unmatched.values()], truncated: parsed.rows.length > MAX_IMPORT_ROWS };
 }

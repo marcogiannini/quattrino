@@ -96,12 +96,12 @@ describe('piano di importazione', () => {
     const csv = 'Data;Tipo;Categoria;Importo;Nota\n01/11/2026;Uscita;Cani;30;crocchette\n01/11/2026;Uscita;Alimentari;3;caffè\n01/11/2026;Uscita;Alimentari;3;caffè';
     const { ledger, plan: p } = await plan(csv);
     const before = ledger.revision;
-    expect(ledger.commitImport(p, { skipDuplicates: true })).toBe(3);
+    expect(ledger.commitImport(p, { skipDuplicates: true }).count).toBe(3);
     expect(ledger.revision).toBe(before + 2); // categoria + movimenti (una sola scrittura)
     expect(ledger.transactions()).toHaveLength(3);
     const again = planImport(parseCsv(csv), detectColumns(parseCsv(csv).header)!, ledger.categories(), ledger.transactions(), opts);
     expect(again.items.every((i) => i.duplicate)).toBe(true);
-    expect(ledger.commitImport(again, { skipDuplicates: true })).toBe(0);
+    expect(ledger.commitImport(again, { skipDuplicates: true }).count).toBe(0);
     expect(ledger.transactions()).toHaveLength(3);
   });
 

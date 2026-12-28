@@ -2,6 +2,24 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.9.0] — 2026-12-28
+
+### Aggiunto
+
+- Importazione: scelta del conto a cui assegnare i movimenti. Se un QIF nomina un conto che esiste già, viene proposto quello; se ne contiene più d'uno, si sceglie per ciascuno. Un avviso segnala i movimenti precedenti alla data del saldo iniziale.
+- Importazione di più file insieme (fino a 20), anche di banche diverse, con un solo riepilogo. Un file illeggibile non blocca gli altri.
+- «Annulla ultima importazione»: elimina i movimenti dell'ultima importazione fatta su quel dispositivo, tranne quelli modificati dopo, e archivia le categorie create e rimaste vuote.
+
+### Modificato
+
+- I movimenti già presenti si riconoscono da data, tipo, importo, nota e conto, senza guardare la categoria, che può essere stata cambiata dopo l'importazione. Se manca la nota, la categoria indicata dal file conta ancora. Un movimento senza conto vale per qualsiasi conto.
+- I giorni in comune tra due estratti dello stesso conto entrano una volta sola.
+- «Trova doppioni» non segnala più voci uguali su conti diversi.
+
+### Compatibilità
+
+- Il formato dei dati non cambia: i dispositivi non aggiornati continuano a sincronizzarsi.
+
 ## [1.8.0] — 2026-12-28
 
 ### Aggiunto

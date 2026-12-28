@@ -87,7 +87,7 @@ describe('importazione Excel (.xlsx)', () => {
       ['2026-11-06', 'income', 4500, 'cat-rimborsi', 'transfer'],
       ['2026-11-07', 'expense', 500, null, undefined],
     ]);
-    expect(ledger.commitImport(plan, { skipDuplicates: true })).toBe(3);
+    expect(ledger.commitImport(plan, { skipDuplicates: true }).count).toBe(3);
     const again = planImport(p.csv, p.cols, ledger.categories(), ledger.transactions(), { dateOrder: 'dmy', unknownCategory: 'create', aliases: builtinAliases() });
     expect(again.items.filter((i) => i.duplicate)).toHaveLength(3); // reimportare lo stesso file non duplica
   });

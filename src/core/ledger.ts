@@ -1,8 +1,8 @@
 import { CATEGORY_COLORS, seedSnapshot, withDefaultCategories } from './defaults';
-import type { ImportPlan } from './csvImport';
+import { categoriesToCreate, type ImportItem } from './csvImport';
 import { checkRuleDates, generatedHlc, occurrenceDates, occurrenceId } from './recurring';
 import { isValidISODate } from './dates';
-import { SEED_HLC, HybridClock } from './hlc';
+import { SEED_HLC, HybridClock, parseHlc } from './hlc';
 import { newDeviceId, newId } from './ids';
 import { mergeSnapshots, type MergeResult } from './merge';
 import { MAX_CENTS } from './money';
@@ -36,6 +36,14 @@ import {
 
 const MAX_CONFLICT_LOG = 50;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+/** Quanto serve per annullare un'importazione: i movimenti sono quelli creati da questo dispositivo tra `from` e `to`. */
+export interface ImportReceipt {
+  from: Hlc;
+  to: Hlc;
+  /** Id delle categorie create. */
+  categories: string[];
+}
 
 export interface NewTransaction {
   type: TxType;
@@ -539,22 +547,60 @@ export class Ledger {
   // ---------------------------------------------------------- importazione
 
   /**
-   * Applica un piano di importazione: crea le categorie mancanti e aggiunge i movimenti non duplicati,
-   * in un'unica operazione. Restituisce quanti movimenti sono stati aggiunti.
+   * Applica i movimenti scelti di uno o più file: crea le categorie mancanti e aggiunge i movimenti non duplicati.
+   * Tutto o niente. Restituisce quanti ne ha aggiunti e la ricevuta per annullare.
    */
-  commitImport(plan: ImportPlan, opts: { skipDuplicates: boolean }): number {
-    const created = new Map<string, string>();
-    for (const nc of plan.newCategories) {
-      created.set(`${nc.kind}|${nc.name.toLowerCase()}`, this.addCategory({ name: nc.name, kind: nc.kind }).id);
+  commitImport(plan: { items: readonly ImportItem[] }, opts: { skipDuplicates: boolean }): { count: number; receipt: ImportReceipt | null } {
+    const items = plan.items.filter((i) => !(opts.skipDuplicates && i.duplicate));
+    if (items.length === 0) return { count: 0, receipt: null };
+    const before = this.state.snapshot;
+    try {
+      const created = new Map<string, string>();
+      for (const nc of categoriesToCreate(items)) {
+        created.set(`${nc.kind}|${nc.name.toLowerCase()}`, this.addCategory({ name: nc.name, kind: nc.kind }).id);
+      }
+      const from = this.clock.tick();
+      const count = this.addTransactions(
+        items.map((it) => ({
+          type: it.type,
+          amountCents: it.amountCents,
+          categoryId: it.categoryId ?? created.get(`${it.type}|${(it.newCategory ?? '').toLowerCase()}`) ?? '',
+          date: it.date,
+          note: it.note,
+          payment: it.payment,
+          accountId: it.accountId && this.account(it.accountId) ? it.accountId : undefined,
+        })),
+      );
+      return { count, receipt: { from, to: this.clock.current(), categories: [...created.values()] } };
+    } catch (e) {
+      this.state.snapshot = before;
+      this.touch(true);
+      throw e;
     }
-    const inputs: NewTransaction[] = [];
-    for (const it of plan.items) {
-      if (opts.skipDuplicates && it.duplicate) continue;
-      const categoryId = it.categoryId ?? created.get(`${it.type}|${(it.newCategory ?? '').toLowerCase()}`);
-      if (!categoryId) continue;
-      inputs.push({ type: it.type, amountCents: it.amountCents, categoryId, date: it.date, note: it.note, payment: it.payment });
+  }
+
+  /** Movimenti di un'importazione ancora presenti: `untouched` si possono togliere, `edited` sono stati modificati dopo. */
+  importedBy(r: ImportReceipt): { untouched: Transaction[]; edited: number } {
+    const node = parseHlc(r.from)?.node;
+    const mine = this.transactions().filter((t) => t.createdAt > r.from && t.createdAt <= r.to && parseHlc(t.createdAt)?.node === node);
+    const untouched = mine.filter((t) => t.updatedAt === t.createdAt);
+    return { untouched, edited: mine.length - untouched.length };
+  }
+
+  /** Annulla un'importazione: toglie i movimenti non modificati e archivia le categorie che aveva creato e che restano vuote. */
+  undoImport(r: ImportReceipt): number {
+    const { untouched } = this.importedBy(r);
+    if (untouched.length === 0) return 0;
+    const gone: Record<string, Transaction> = {};
+    for (const t of untouched) gone[t.id] = { ...t, deleted: true, updatedAt: this.clock.tick() };
+    this.state.snapshot = { ...this.state.snapshot, transactions: { ...this.state.snapshot.transactions, ...gone } };
+    this.touch(true);
+    const used = new Set<string | null>([...this.transactions(), ...this.recurring(), ...this.budgets()].map((x) => x.categoryId));
+    for (const id of r.categories) {
+      const c = this.category(id);
+      if (c && !c.archived && !used.has(id)) this.setCategoryArchived(id, true);
     }
-    return this.addTransactions(inputs);
+    return untouched.length;
   }
 
   /** Aggiunge molti movimenti in un'unica operazione (una sola scrittura su disco). Tutto o niente. */
