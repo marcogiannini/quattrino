@@ -58,3 +58,4 @@ Licenza: SIL Open Font License 1.1 (https://openfontlicense.org). Il carattere Ã
 ## read-excel-file (importazione .xlsx)
 
 Pacchetto `read-excel-file` (catamphetamine), licenza MIT, con le sue dipendenze `fflate` (MIT), `saxen` (MIT), `unzipper-esm` (MIT) e `worker-f`. Usato solo per leggere i file Excel nel browser.
+`fflate` serve anche a leggere e scrivere i file OpenDocument (.ods, .odt).

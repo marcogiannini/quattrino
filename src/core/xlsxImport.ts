@@ -14,7 +14,7 @@ export interface XlsxSheet {
 
 export class XlsxError extends Error {
   constructor(readonly code: 'xls-old' | 'invalid') {
-    super(code === 'xls-old' ? 'Formato .xls non supportato.' : 'File Excel non valido.');
+    super(code === 'xls-old' ? 'Versione di Excel troppo vecchia.' : 'File non valido.');
     this.name = 'XlsxError';
   }
 }
@@ -22,7 +22,7 @@ export class XlsxError extends Error {
 const startsWith = (b: Uint8Array, sig: number[]): boolean => sig.every((x, i) => b[i] === x);
 /** I file .xlsx sono archivi ZIP ("PK"). */
 export const isXlsx = (b: Uint8Array): boolean => startsWith(b, [0x50, 0x4b, 0x03, 0x04]);
-/** Il vecchio formato .xls (OLE2) non è leggibile: si chiede di risalvarlo come .xlsx. */
+/** Il vecchio formato .xls (OLE2) si legge a parte: vedi xls.ts. */
 export const isLegacyXls = (b: Uint8Array): boolean => startsWith(b, [0xd0, 0xcf, 0x11, 0xe0]);
 
 export const ZIP_MAX_ENTRIES = 500;
@@ -61,7 +61,6 @@ export function checkZipLimits(b: Uint8Array): boolean {
 
 /** Legge tutti i fogli. Il lettore (con le sue dipendenze) viene caricato solo quando serve. */
 export async function readXlsx(bytes: Uint8Array): Promise<XlsxSheet[]> {
-  if (isLegacyXls(bytes)) throw new XlsxError('xls-old');
   if (!isXlsx(bytes) || !checkZipLimits(bytes)) throw new XlsxError('invalid');
   try {
     const { default: readExcelFile } = await import('read-excel-file/universal');

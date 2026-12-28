@@ -76,6 +76,8 @@ src/
 
 **Importazione CSV.** Lettura RFC 4180 (virgolette, a capo nei campi, BOM), separatore riconosciuto (`;` `,` tab), codifica UTF-8 con ripiego su Windows-1252, intestazioni italiane/inglesi, date ISO/gg-mm-aaaa/mm-gg-aaaa, importi con segno (`-12,50`, `(12,50)`, `12,50-`). Ogni riga è validata: le non valide sono elencate con numero di riga e motivo senza bloccare le altre. Categorie non riconosciute: create o assegnate a "Altre spese/entrate". I duplicati (stessa data, tipo, importo, categoria, nota) si saltano contando le occorrenze, quindi un file con due righe identiche legittime resta corretto e reimportare lo stesso file non duplica. Limiti: 5 MB e 20.000 righe.
 
+**Altri formati (v1.8.0).** `importFile.ts` riconosce il file dal contenuto e lo riduce alla stessa tabella dei CSV, quindi validazione, doppioni e anteprima sono comuni. `qifImport.ts` legge i QIF, `xls.ts` legge e scrive BIFF8 in un contenitore OLE2, `odf.ts` legge e scrive .ods e .odt. `categoryGuess.ts` propone l'abbinamento delle categorie dei QIF; l'utente lo può cambiare.
+
 **Traduzioni.** Catalogo italiano/inglese in `src/i18n`; il tipo dell'inglese obbliga a tradurre ogni chiave. Le categorie predefinite si mostrano tradotte finché non vengono rinominate; i nomi creati dall'utente restano com'erano scritti.
 
 **Regole di integrità** (applicate dal `Ledger` e riverificate sui dati che arrivano da fuori): importo intero positivo, data di calendario reale, categoria esistente e compatibile col tipo, categorie archiviate non selezionabili ma ancora risolvibili.

@@ -95,7 +95,7 @@ describe('importazione Excel (.xlsx)', () => {
   it('rifiuta file non xlsx con messaggi distinti', async () => {
     const old = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0]);
     expect(isLegacyXls(old)).toBe(true);
-    await expect(readXlsx(old)).rejects.toMatchObject({ code: 'xls-old' });
+    await expect(readXlsx(old)).rejects.toMatchObject({ code: 'invalid' });
     await expect(readXlsx(new TextEncoder().encode('Data;Importo'))).rejects.toBeInstanceOf(XlsxError);
     await expect(readXlsx(Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]))).rejects.toMatchObject({ code: 'invalid' }); // zip rotto
   });

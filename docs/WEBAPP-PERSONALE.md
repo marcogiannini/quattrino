@@ -70,7 +70,7 @@ Tre strade, dalla più semplice:
 
 ## 6. Cose da non dimenticare
 - Fai un **backup** prima di cambiare indirizzo o dominio e dopo grandi importazioni.
-- Per importare lo storico: Impostazioni → *Importa da CSV o Excel* (anteprima prima di confermare, nessun duplicato se ripeti l'importazione).
+- Per importare lo storico: Impostazioni → *Importa da un file* (anteprima prima di confermare, nessun duplicato se ripeti l'importazione).
 
 ## Codice via email e recupero password (0.9.0)
 

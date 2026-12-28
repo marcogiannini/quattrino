@@ -1,8 +1,8 @@
 import { Conflicts } from '../Conflicts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PeoplePanel } from '../People';
-import { transactionsToXlsx } from '../../core/xlsxExport';
-import { BackupError, exportBackup, readBackup, transactionsToCsv } from '../../core/backup';
+import { exportTransactions, TX_FORMATS, type TxFormat } from '../../core/exportFile';
+import { BackupError, exportBackup, readBackup } from '../../core/backup';
 import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
 import { LANGUAGES, langOf } from '../../i18n';
@@ -279,20 +279,12 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
     }
   };
 
-  const doCsv = async () => {
+  const [format, setFormat] = useState<TxFormat>('csv');
+  const doTransactions = async () => {
     try {
-      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.csv`, transactionsToCsv(ledger.transactions(), ledger.categories(), t, ledger.people()), 'text/csv;charset=utf-8');
-      setMsg({ ok: true, text: t('bk.csvSaved') });
-    } catch (e) {
-      setMsg({ ok: false, text: errorText(e, ledger) });
-    }
-  };
-
-  const doXlsx = async () => {
-    try {
-      const bytes = transactionsToXlsx(ledger.transactions(), ledger.categories(), t, ledger.people());
-      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.xlsx`, bytes as BlobPart, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      setMsg({ ok: true, text: t('bk.xlsxSaved') });
+      const f = await exportTransactions(format, ledger.transactions(), ledger.categories(), t, ledger.people());
+      await saveFile(`quattrino-${t('bk.csvName')}-${stamp()}.${format}`, f.data as BlobPart, f.mime);
+      setMsg({ ok: true, text: t('bk.txSaved') });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e, ledger) });
     }
@@ -322,9 +314,14 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
       </label>
       <div className="row wrap" style={{ marginBottom: 14 }}>
         <button className="btn primary" onClick={() => void doExport()}>{t('bk.export')}</button>
-        <button className="btn" onClick={() => void doCsv()}>{t('bk.csv')}</button>
-        <button className="btn" onClick={() => void doXlsx()}>{t('bk.xlsx')}</button>
       </div>
+      <label>
+        {t('bk.format')}
+        <select value={format} onChange={(e) => setFormat(e.target.value as TxFormat)}>
+          {TX_FORMATS.map((f) => <option key={f} value={f}>{t(`bk.f.${f}`)}</option>)}
+        </select>
+      </label>
+      <button className="btn" style={{ marginBottom: 14 }} onClick={() => void doTransactions()}>{t('bk.exportTx')}</button>
       <label>
         {t('bk.file')}
         <input ref={file} type="file" accept=".quattrino,.json,application/json" />

@@ -2,6 +2,22 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.8.0] — 2026-12-28
+
+### Aggiunto
+
+- Importazione da QIF (GnuCash, HomeBank, Money Manager EX, Quicken…): spese, entrate, date, note e movimenti divisi su più categorie. I trasferimenti tra conti, i movimenti a zero e gli investimenti non vengono importati e sono contati nell'anteprima.
+- Abbinamento delle categorie: per ogni categoria del file che Quattrino non conosce si sceglie dove mettere i movimenti. Per i QIF c'è già una proposta.
+- Importazione ed esportazione in Excel 97-2003 (.xls), OpenDocument foglio (.ods) e OpenDocument testo (.odt), oltre a CSV e .xlsx.
+
+### Modificato
+
+- Un solo pulsante «Esporta movimenti», con la scelta del formato.
+
+### Limiti
+
+- Non si leggono i file .xls di Excel 5.0/95 e i file protetti da password.
+
 ## [1.7.0] — 2026-12-26
 
 ### Aggiunto

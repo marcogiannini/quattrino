@@ -78,10 +78,10 @@ describe('interfaccia in inglese', () => {
     const { ledger } = await newLedger();
     ledger.addRecurring({ type: 'expense', amountCents: 65000, categoryId: 'cat-casa', frequency: 'monthly', startDate: '2026-12-03', note: 'Affitto' });
     const itHtml = renderToString(<SettingsScreen ledger={ledger} sync={noSync} />);
-    for (const s of ['Spese ricorrenti', 'Importa da CSV', 'Ogni mese', 'Affitto', 'Italiano', 'English']) expect(itHtml).toContain(s);
+    for (const s of ['Spese ricorrenti', 'Importa da un file', 'Ogni mese', 'Affitto', 'Italiano', 'English']) expect(itHtml).toContain(s);
     ledger.updateSettings({ locale: 'en-GB' });
     const enHtml = renderToString(<SettingsScreen ledger={ledger} sync={noSync} />);
-    for (const s of ['Recurring expenses', 'Import from CSV', 'Every month', 'Home', 'Language']) expect(enHtml).toContain(s);
+    for (const s of ['Recurring expenses', 'Import from a file', 'Every month', 'Home', 'Language']) expect(enHtml).toContain(s);
   });
   it('la lingua scelta si propaga con la sincronizzazione (è un dato sincronizzato)', async () => {
     const a = (await newLedger()).ledger;

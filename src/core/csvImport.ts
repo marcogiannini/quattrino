@@ -19,6 +19,8 @@ export interface ParsedCsv {
   delimiter: string;
   header: string[];
   rows: string[][];
+  /** Riga del file da cui viene ogni riga della tabella, quando non è la posizione più due (QIF). */
+  lines?: number[];
 }
 
 /** Rimuove il BOM e sceglie il separatore più frequente nella prima riga (fuori dalle virgolette). */
@@ -214,11 +216,23 @@ export interface ImportError {
   code: ImportErrorCode;
 }
 
+/** Categoria del file che non corrisponde a nessuna di Quattrino. */
+export interface UnmatchedCategory {
+  key: string;
+  name: string;
+  kind: TxType;
+  count: number;
+}
+
+export const mappingKey = (name: string, type: TxType): string => `${type}|${name.trim().toLowerCase()}`;
+
 export interface ImportPlan {
   items: ImportItem[];
   errors: ImportError[];
   /** Nomi (con tipo) delle categorie che verranno create. */
   newCategories: { name: string; kind: TxType }[];
+  /** Categorie non riconosciute, comprese quelle abbinate a mano. */
+  unmatched: UnmatchedCategory[];
   truncated: boolean;
 }
 
@@ -227,6 +241,8 @@ export interface PlanOptions {
   unknownCategory: UnknownCategoryPolicy;
   /** Traduzioni accettate per i nomi delle categorie predefinite (nome mostrato → id). */
   aliases?: ReadonlyMap<string, string>;
+  /** Abbinamenti scelti dall'utente per le categorie non riconosciute (mappingKey → id di categoria). */
+  mapping?: ReadonlyMap<string, string>;
 }
 
 const keyOf = (t: { date: string; type: TxType; amountCents: number; categoryId: string; note: string }): string =>
@@ -262,10 +278,11 @@ export function planImport(
   const items: ImportItem[] = [];
   const errors: ImportError[] = [];
   const fresh = new Map<string, TxType>();
+  const unmatched = new Map<string, UnmatchedCategory>();
   const rows = parsed.rows.slice(0, MAX_IMPORT_ROWS);
 
   rows.forEach((row, i) => {
-    const line = i + 2;
+    const line = parsed.lines?.[i] ?? i + 2;
     const cell = (idx: number | null): string => (idx === null ? '' : (row[idx] ?? '').trim());
     const fail = (code: ImportErrorCode) => errors.push({ line, code });
 
@@ -288,7 +305,15 @@ export function planImport(
 
     let categoryId: string | null = null;
     let newCategory: string | undefined;
-    const found = catName === '' ? undefined : pickCategory(catName, type);
+    let found = catName === '' ? undefined : pickCategory(catName, type);
+    if (!found && catName !== '') {
+      const key = mappingKey(catName, type);
+      const seen = unmatched.get(key);
+      if (seen) seen.count++;
+      else unmatched.set(key, { key, name: catName, kind: type, count: 1 });
+      const chosen = opts.mapping?.get(key);
+      found = active.find((c) => c.id === chosen && fits(c, type));
+    }
     if (found) categoryId = found.id;
     else if (catName !== '' && opts.unknownCategory === 'create' && catName.length <= 40) {
       newCategory = catName;
@@ -313,5 +338,5 @@ export function planImport(
     name: items.find((x) => x.newCategory && `${x.type}|${x.newCategory.toLowerCase()}` === k)!.newCategory!,
     kind,
   }));
-  return { items, errors, newCategories, truncated: parsed.rows.length > MAX_IMPORT_ROWS };
+  return { items, errors, newCategories, unmatched: [...unmatched.values()], truncated: parsed.rows.length > MAX_IMPORT_ROWS };
 }
