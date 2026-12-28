@@ -41,7 +41,7 @@ Il codice è in [marcogiannini/quattrino-android](https://github.com/marcogianni
 - Categoria suggerita dalla nota, spese divise su più categorie, esportazione in Excel.
 - Persone: in famiglia, con lo stesso accesso, si segna chi ha pagato ogni spesa, con filtro e statistiche per persona.
 - Dividi il conto: quota a testa con mancia, o comitiva con chi ha pagato cosa e chi deve dare quanto a chi.
-- Statistiche, riepilogo del mese e confronto con l'anno precedente.
+- Statistiche, riepilogo del mese, andamento di tutti gli anni e confronto tra 2, 3 o 4 anni, anche per una sola categoria.
 - Importazione da CSV, Excel (`.xlsx`, `.xls`), OpenDocument (`.ods`, `.odt`) e QIF, anche più file insieme, con anteprima, scelta del conto, abbinamento delle categorie, controllo dei doppioni e annullamento dell'ultima importazione.
 - Backup e ripristino su file (anche cifrato) ed esportazione dei movimenti in CSV, `.xlsx`, `.xls`, `.ods` e `.odt`.
 - Blocco facoltativo dei dati sul dispositivo con passphrase.

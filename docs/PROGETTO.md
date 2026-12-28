@@ -80,6 +80,8 @@ src/
 
 **Più file, conto e annullamento (v1.9.0).** `planFiles` pianifica i file in ordine: ognuno si confronta con i movimenti presenti e con quelli dei file precedenti. `Ledger.commitImport` è tutto o niente e restituisce una ricevuta (primo e ultimo istante dell'orologio logico, categorie create), salvata solo sul dispositivo in `quattrino.lastImport`. `Ledger.undoImport` elimina i movimenti creati da quel dispositivo in quell'intervallo che nessuno ha modificato (`updatedAt` uguale a `createdAt`).
 
+**Statistiche per anno (v1.10.0).** `src/core/years.ts`: `history` trova gli anni con movimenti e il primo mese, `yearRows` prepara l'elenco degli anni, `commonSpan` il periodo comune, `compareYears` totali, mesi e categorie. Nessun dato nuovo salvato.
+
 **Traduzioni.** Catalogo italiano/inglese in `src/i18n`; il tipo dell'inglese obbliga a tradurre ogni chiave. Le categorie predefinite si mostrano tradotte finché non vengono rinominate; i nomi creati dall'utente restano com'erano scritti.
 
 **Regole di integrità** (applicate dal `Ledger` e riverificate sui dati che arrivano da fuori): importo intero positivo, data di calendario reale, categoria esistente e compatibile col tipo, categorie archiviate non selezionabili ma ancora risolvibili.

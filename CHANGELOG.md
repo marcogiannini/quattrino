@@ -2,6 +2,23 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.10.0] — 2026-12-28
+
+### Aggiunto
+
+- Statistiche, «Tutti gli anni»: grafico ed elenco con entrate, uscite, differenza e variazione delle uscite sull'anno prima. Toccando un anno si apre il suo dettaglio.
+- Statistiche, «Confronta anni»: da 2 a 4 anni mese per mese, per tutte le uscite o entrate o per una sola categoria, con le categorie cambiate di più.
+- Con l'anno in corso il confronto si ferma a oggi per tutti gli anni; se uno dei due anni confrontati ha dati solo da un certo mese, parte da quel mese. Si può togliere la spunta e vedere gli anni interi.
+
+### Modificato
+
+- Con «Anno solare» le frecce scorrono gli anni. Il riepilogo del mese resta negli altri periodi.
+- Scritte più grandi sotto i grafici nei telefoni.
+
+### Compatibilità
+
+- Il formato dei dati non cambia. Le nuove voci compaiono solo con movimenti di almeno due anni.
+
 ## [1.9.0] — 2026-12-28
 
 ### Aggiunto

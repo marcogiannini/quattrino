@@ -58,3 +58,11 @@ export function dateLabel(date: string, locale = 'it-IT'): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** Nome del mese (1-12) senza anno: "settembre", "set", "S". */
+export const monthName = (m: number, locale = 'it-IT', style: 'long' | 'short' | 'narrow' = 'long'): string =>
+  new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, m - 1, 1)));
+
+/** Giorno e mese da MM-GG: "28 dic". */
+export const dayMonthLabel = (md: string, locale = 'it-IT'): string =>
+  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, Number(md.slice(0, 2)) - 1, Number(md.slice(3)))));
