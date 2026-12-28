@@ -59,6 +59,9 @@ describe('traduzioni', () => {
   });
 });
 
+const allSections = (ledger: Parameters<typeof SettingsScreen>[0]['ledger']) =>
+  (['general', 'categories', 'data'] as const).map((section) => renderToString(<SettingsScreen ledger={ledger} sync={noSync} section={section} onSection={() => {}} />)).join('');
+
 describe('interfaccia in inglese', () => {
   it('l’app si mostra in inglese con formati inglesi, e torna in italiano cambiando lingua', async () => {
     const { ledger } = await newLedger();
@@ -77,10 +80,10 @@ describe('interfaccia in inglese', () => {
   it('impostazioni: lingua, ricorrenze e importazione CSV (in entrambe le lingue)', async () => {
     const { ledger } = await newLedger();
     ledger.addRecurring({ type: 'expense', amountCents: 65000, categoryId: 'cat-casa', frequency: 'monthly', startDate: '2026-12-03', note: 'Affitto' });
-    const itHtml = renderToString(<SettingsScreen ledger={ledger} sync={noSync} />);
+    const itHtml = allSections(ledger);
     for (const s of ['Spese ricorrenti', 'Importa da un file', 'Ogni mese', 'Affitto', 'Italiano', 'English']) expect(itHtml).toContain(s);
     ledger.updateSettings({ locale: 'en-GB' });
-    const enHtml = renderToString(<SettingsScreen ledger={ledger} sync={noSync} />);
+    const enHtml = allSections(ledger);
     for (const s of ['Recurring expenses', 'Import from a file', 'Every month', 'Home', 'Language']) expect(enHtml).toContain(s);
   });
   it('la lingua scelta si propaga con la sincronizzazione (è un dato sincronizzato)', async () => {

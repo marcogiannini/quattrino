@@ -51,7 +51,7 @@ Enfin, allez dans **Deployments** et relancez le déploiement (**Retry deploymen
 Activez aussi la validation en deux étapes sur votre compte Cloudflare.
 
 ## 5. Relier l’application Android
-Dans l’application : **Paramètres → Synchronisation entre appareils → Mon serveur**.
+Dans l’application : **Paramètres → Synchronisation → Mon serveur**.
 Saisissez l’adresse du site (par exemple `https://votre-projet.pages.dev`), appuyez sur **Continuer** et connectez-vous avec e-mail et mot de passe.
 
 ## 6. Mettre à jour la web app

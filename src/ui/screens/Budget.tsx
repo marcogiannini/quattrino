@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { Ledger } from '../../core/ledger';
+import { todayISO } from '../../core/dates';
 import { centsToInput, parseAmountToCents } from '../../core/money';
-import { budgetStatuses, type BudgetStatus } from '../../core/stats';
+import { averageSpend, budgetStatuses, type BudgetStatus } from '../../core/stats';
 import type { TFn } from '../../i18n';
 import { GoalsPanel } from './Goals';
 import { CategoryIcon, Icon, MonthNav, categoryLabel, categoryName, errorText, money, useT } from '../common';
@@ -53,7 +54,21 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
   const candidates: (string | null)[] = [null, ...ledger.categories({ includeArchived: false }).filter((c) => c.kind !== 'income').map((c) => c.id)];
   const [target, setTarget] = useState<string>('');
   const [amount, setAmount] = useState('');
+  /** L'importo nel campo l'ha proposto l'app, non l'utente. */
+  const [proposed, setProposed] = useState(false);
   const [error, setError] = useState('');
+
+  const choose = (value: string) => {
+    setTarget(value);
+    // Quello che l'utente ha già scritto non si tocca.
+    if (amount !== '' && !proposed) return;
+    const id = value === '__total' ? null : value;
+    const current = ledger.budgets().find((b) => b.categoryId === id)?.amountCents;
+    const average = current === undefined ? averageSpend(ledger.transactions(), id, todayISO()) : null;
+    const cents = current ?? average;
+    setAmount(cents === null ? '' : centsToInput(cents));
+    setProposed(average !== null);
+  };
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -62,6 +77,7 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
     try {
       ledger.setBudget(target === '' ? null : target === '__total' ? null : target, cents);
       setAmount('');
+      setProposed(false);
       setError('');
     } catch (err) {
       setError(errorText(err, ledger));
@@ -86,6 +102,7 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
                 onClick={() => {
                   setTarget(s.budget.categoryId ?? '__total');
                   setAmount(centsToInput(s.budget.amountCents));
+                  setProposed(false);
                 }}
               >
                 {t('common.edit')}
@@ -100,7 +117,7 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
         <h2>{t('bu.setTitle')}</h2>
         <label>
           {t('tx.category')}
-          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+          <select value={target} onChange={(e) => choose(e.target.value)}>
             <option value="" disabled>{t('bu.choose')}</option>
             {candidates.map((id) => (
               <option key={id ?? '__total'} value={id ?? '__total'}>
@@ -112,8 +129,9 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
         </label>
         <label>
           {t('bu.limit', { currency: ledger.settings.currency })}
-          <input inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => { setAmount(e.target.value); setProposed(false); }} />
         </label>
+        {proposed && <p className="muted small" role="status">{t('bu.average')}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={target === ''}>{t('bu.saveBtn')}</button>
       </form>

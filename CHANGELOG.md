@@ -2,6 +2,28 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.11.0] — 2026-12-28
+
+### Aggiunto
+
+- La ricerca nei Movimenti guarda tutti i mesi e mostra il totale trovato.
+- Filtro per conto.
+- «Duplica» su un movimento già registrato: ne apre una copia con la data di oggi.
+- Toccando il nome del mese si scelgono direttamente mese e anno.
+- Budget: scegliendo una categoria viene proposta la media degli ultimi tre mesi.
+- Panoramica: i primi passi per chi comincia (prima spesa, conto, budget), finché non sono fatti o nascosti.
+
+### Modificato
+
+- Impostazioni divise in sezioni, invece di una pagina unica.
+- Movimenti: i filtri stanno dietro un pulsante, che dice quanti sono attivi.
+- Nuovo movimento: la data è subito sotto l'importo; metodo di pagamento e conto sono menu compatti.
+- Statistiche divise in «Riepilogo» e «Confronti». «Confronta anni» sostituisce il vecchio riquadro con i soli due ultimi anni.
+
+### Compatibilità
+
+- Il formato dei dati non cambia.
+
 ## [1.10.0] — 2026-12-28
 
 ### Aggiunto

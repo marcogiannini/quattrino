@@ -4,7 +4,7 @@ import type { Ledger } from '../../core/ledger';
 import { monthlySeries, sumByCategory, sumByPayment, sumByPerson, totals } from '../../core/stats';
 import type { TxType } from '../../core/types';
 import { MonthNav, money, useT } from '../common';
-import { CompareCards } from './Compare';
+import { MonthCard } from './Compare';
 import { AllYears, CompareYears, YearNav } from './Years';
 import { history } from '../../core/years';
 import { CategoryBars, MonthlyChart, PaymentBars, PersonBars } from '../charts';
@@ -24,6 +24,7 @@ function bounds(period: Period, month: string, all: { from: string; to: string }
 
 export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month: string; onMonth: (m: string) => void }) {
   const t = useT(ledger);
+  const [tab, setTab] = useState<'summary' | 'compare'>('summary');
   const [chosen, setPeriod] = useState<Period>('month');
   const [type, setType] = useState<TxType>('expense');
   const txs = ledger.transactions();
@@ -53,6 +54,19 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
   return (
     <>
       <h1>{t('st.title')}</h1>
+      <div className="seg" role="group" aria-label={t('st.title')}>
+        {(['summary', 'compare'] as const).map((x) => <button key={x} aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`st.tab.${x}`)}</button>)}
+      </div>
+      {tab === 'compare' && (
+        <>
+          <MonthNav month={month} onChange={onMonth} locale={loc} />
+          <div className="cards">
+            <MonthCard ledger={ledger} txs={txs} month={month} />
+            {several && <CompareYears ledger={ledger} txs={txs} history={past} />}
+          </div>
+        </>
+      )}
+      {tab === 'summary' && <>
       {period === 'year' && <YearNav ledger={ledger} year={Number(month.slice(0, 4))} onChange={(y) => onMonth(`${y}-${month.slice(5)}`)} />}
       {!byYear && <MonthNav month={month} onChange={onMonth} locale={loc} />}
       <label>
@@ -105,9 +119,8 @@ export function StatsScreen({ ledger, month, onMonth }: { ledger: Ledger; month:
         <PaymentBars ledger={ledger} rows={data.pays} />
       </div>
 
-      {!byYear && <CompareCards ledger={ledger} txs={txs} month={month} />}
-      {byYear && several && <CompareYears ledger={ledger} txs={txs} history={past} />}
       </div>
+      </>}
     </>
   );
 }

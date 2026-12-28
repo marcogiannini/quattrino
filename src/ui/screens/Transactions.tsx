@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { dayLabel, monthRange } from '../../core/dates';
+import { useEffect, useMemo, useState } from 'react';
+import { dateLabel, dayLabel, monthRange } from '../../core/dates';
 import type { Ledger } from '../../core/ledger';
 import { PAYMENT_METHODS, type PaymentMethod, type Transaction } from '../../core/types';
 import { CategoryDot, Icon, MonthNav, categoryName, money, useT } from '../common';
@@ -35,6 +35,9 @@ export function TxRow({ ledger, tx, onClick }: { ledger: Ledger; tx: Transaction
   );
 }
 
+/** Righe mostrate alla volta: la ricerca su tutto lo storico può trovarne migliaia. */
+const PAGE = 100;
+
 export function TransactionsScreen({
   ledger,
   month,
@@ -52,73 +55,129 @@ export function TransactionsScreen({
   const [cat, setCat] = useState('all');
   const [pay, setPay] = useState<'all' | PaymentMethod | 'none'>('all');
   const [who, setWho] = useState('all');
+  const [acc, setAcc] = useState('all');
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
   const all = ledger.transactions();
+  const accounts = ledger.accounts();
+  const needle = q.trim().toLocaleLowerCase(lc);
+  const searching = needle !== '';
+  const active = [type, cat, pay, who, acc].filter((x) => x !== 'all').length;
 
-  const groups = useMemo(() => {
+  const rows = useMemo(() => {
     const { from, to } = monthRange(month);
-    const known = ledger.personIds();
-    const needle = q.trim().toLocaleLowerCase(lc);
-    const rows = all.filter(
+    const people = ledger.personIds();
+    const known = new Set(ledger.accounts().map((a) => a.id));
+    // Con una ricerca si guarda tutto lo storico, non solo il mese mostrato.
+    return all.filter(
       (x) =>
-        x.date >= from &&
-        x.date <= to &&
+        (searching || (x.date >= from && x.date <= to)) &&
         (type === 'all' || x.type === type) &&
         (cat === 'all' || x.categoryId === cat) &&
         (pay === 'all' || (pay === 'none' ? x.payment === undefined : x.payment === pay)) &&
-        (who === 'all' || (who === 'none' ? !x.personId || !known.has(x.personId) : x.personId === who)) &&
-        (needle === '' || x.note.toLocaleLowerCase(lc).includes(needle) || categoryName(t, ledger.category(x.categoryId)).toLocaleLowerCase(lc).includes(needle)),
+        (who === 'all' || (who === 'none' ? !x.personId || !people.has(x.personId) : x.personId === who)) &&
+        (acc === 'all' || (acc === 'none' ? !x.accountId || !known.has(x.accountId) : x.accountId === acc)) &&
+        (!searching || x.note.toLocaleLowerCase(lc).includes(needle) || categoryName(t, ledger.category(x.categoryId)).toLocaleLowerCase(lc).includes(needle)),
     );
+  }, [all, month, type, cat, pay, who, acc, needle, searching, ledger, lc, t]);
+  const groups = useMemo(() => {
     const byDay = new Map<string, Transaction[]>();
-    for (const x of rows) byDay.set(x.date, [...(byDay.get(x.date) ?? []), x]);
+    for (const x of rows.slice(0, limit)) {
+      const day = byDay.get(x.date);
+      if (day) day.push(x);
+      else byDay.set(x.date, [x]);
+    }
     return [...byDay.entries()];
-  }, [all, month, type, cat, pay, who, q, ledger, lc, t]);
-  const count = groups.reduce((n, [, rows]) => n + rows.length, 0);
+  }, [rows, limit]);
+  // Cambiando mese, ricerca o filtri si riparte dall'inizio dell'elenco.
+  useEffect(() => setLimit(PAGE), [month, type, cat, pay, who, acc, needle]);
+  const sum = (kind: 'income' | 'expense') => rows.reduce((n, x) => (x.type === kind ? n + x.amountCents : n), 0);
+  const income = sum('income');
+  const expense = sum('expense');
+  const reset = () => {
+    setType('all');
+    setCat('all');
+    setPay('all');
+    setWho('all');
+    setAcc('all');
+  };
 
   return (
     <>
       <h1>{t('tx.title')}</h1>
-      <MonthNav month={month} onChange={onMonth} locale={ledger.settings.locale} />
-      <div className="row wrap" style={{ marginBottom: 8 }}>
-        <div className="grow" style={{ minWidth: 140 }}>
+      {searching ? <p className="muted searchall">{t('tx.searchAll')}</p> : <MonthNav month={month} onChange={onMonth} locale={lc} />}
+      <div className="row" style={{ marginBottom: 8 }}>
+        <div className="grow" style={{ minWidth: 0 }}>
           <input type="search" aria-label={t('tx.searchLabel')} placeholder={t('tx.searchPh')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <select aria-label={t('tx.type')} style={{ width: 'auto' }} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
-          <option value="all">{t('tx.all')}</option>
-          <option value="expense">{t('common.expenses')}</option>
-          <option value="income">{t('common.income')}</option>
-        </select>
-        <select aria-label={t('tx.payment')} style={{ width: 'auto' }} value={pay} onChange={(e) => setPay(e.target.value as typeof pay)}>
-          <option value="all">{t('tx.allPay')}</option>
-          {PAYMENT_METHODS.map((p) => <option key={p} value={p}>{paymentName(t, p)}</option>)}
-          <option value="none">{t('sheet.payNone')}</option>
-        </select>
-        {ledger.people().length > 0 && (
-          <select aria-label={t('pe.person')} style={{ width: 'auto' }} value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="all">{t('pe.all')}</option>
-            {personOptions(ledger, t).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            <option value="none">{t('pe.none')}</option>
-          </select>
-        )}
-        <select aria-label={t('tx.category')} style={{ width: 'auto' }} value={cat} onChange={(e) => setCat(e.target.value)}>
-          <option value="all">{t('tx.allCats')}</option>
-          {ledger.categories().map((c) => (
-            <option key={c.id} value={c.id}>{categoryName(t, c)}</option>
-          ))}
-        </select>
+        <button className="chip" aria-expanded={open} aria-pressed={active > 0} onClick={() => setOpen(!open)}>{t('tx.filters')}{active > 0 ? ` (${active})` : ''}</button>
       </div>
+      {open && (
+        <div className="card filters">
+          <label>
+            {t('tx.type')}
+            <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+              <option value="all">{t('tx.all')}</option>
+              <option value="expense">{t('common.expenses')}</option>
+              <option value="income">{t('common.income')}</option>
+            </select>
+          </label>
+          <label>
+            {t('tx.category')}
+            <select value={cat} onChange={(e) => setCat(e.target.value)}>
+              <option value="all">{t('tx.allCats')}</option>
+              {ledger.categories().map((c) => <option key={c.id} value={c.id}>{categoryName(t, c)}</option>)}
+            </select>
+          </label>
+          <label>
+            {t('tx.payment')}
+            <select value={pay} onChange={(e) => setPay(e.target.value as typeof pay)}>
+              <option value="all">{t('tx.allPay')}</option>
+              {PAYMENT_METHODS.map((p) => <option key={p} value={p}>{paymentName(t, p)}</option>)}
+              <option value="none">{t('sheet.payNone')}</option>
+            </select>
+          </label>
+          {accounts.length > 0 && (
+            <label>
+              {t('ac.account')}
+              <select value={acc} onChange={(e) => setAcc(e.target.value)}>
+                <option value="all">{t('ac.all')}</option>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                <option value="none">{t('ac.none')}</option>
+              </select>
+            </label>
+          )}
+          {ledger.people().length > 0 && (
+            <label>
+              {t('pe.person')}
+              <select value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="all">{t('pe.all')}</option>
+                {personOptions(ledger, t).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                <option value="none">{t('pe.none')}</option>
+              </select>
+            </label>
+          )}
+          {active > 0 && <button className="btn" onClick={reset}>{t('tx.resetFilters')}</button>}
+        </div>
+      )}
 
-      {groups.length === 0 ? <p className="empty">{t('tx.empty')}</p> : <p className="muted small" role="status">{count === 1 ? t('tx.count1') : t('tx.count', { n: count })}</p>}
-      {groups.map(([date, rows]) => (
+      {rows.length === 0 ? <p className="empty">{t('tx.empty')}</p> : (
+        <p className="muted small num" role="status">
+          {rows.length === 1 ? t('tx.count1') : t('tx.count', { n: rows.length })}
+          {(searching || active > 0) && income > 0 && ` · +${money(ledger, income)}`}
+          {(searching || active > 0) && expense > 0 && ` · −${money(ledger, expense)}`}
+        </p>
+      )}
+      {groups.map(([date, day]) => (
         <section className="daygroup" key={date}>
-          <h3>{dayLabel(date, ledger.settings.locale)}</h3>
+          <h3>{searching ? dateLabel(date, lc) : dayLabel(date, lc)}</h3>
           <div className="txlist">
-            {rows.map((x) => (
-              <TxRow key={x.id} ledger={ledger} tx={x} onClick={() => onEdit(x)} />
-            ))}
+            {day.map((x) => <TxRow key={x.id} ledger={ledger} tx={x} onClick={() => onEdit(x)} />)}
           </div>
         </section>
       ))}
+      {rows.length > limit && <button className="btn" style={{ marginTop: 14 }} onClick={() => setLimit(limit + PAGE)}>{t('tx.more')}</button>}
     </>
   );
 }

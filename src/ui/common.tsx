@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { addMonths, monthLabel } from '../core/dates';
+import { useEffect, useState, type ReactNode } from 'react';
+import { addMonths, monthLabel, monthName, todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import { formatCents } from '../core/money';
 import type { Category } from '../core/types';
@@ -30,12 +30,40 @@ export const money = (ledger: Ledger, cents: number): string =>
 
 export function MonthNav({ month, onChange, locale }: { month: string; onChange: (m: string) => void; locale: string }) {
   const t = translator(langOf(locale));
+  const [picking, setPicking] = useState(false);
   return (
     <div className="monthnav">
       <button className="iconbtn" aria-label={t('common.prevMonth')} onClick={() => onChange(addMonths(month, -1))}><Icon name="chevron-left" size={20} /></button>
-      <strong>{monthLabel(month, locale)}</strong>
+      <button className="pick" aria-haspopup="dialog" onClick={() => setPicking(true)}><strong>{monthLabel(month, locale)}</strong></button>
       <button className="iconbtn" aria-label={t('common.nextMonth')} onClick={() => onChange(addMonths(month, 1))}><Icon name="chevron-right" size={20} /></button>
+      {picking && <MonthPicker month={month} locale={locale} onClose={() => setPicking(false)} onPick={(m) => { onChange(m); setPicking(false); }} />}
     </div>
+  );
+}
+
+/** Mese e anno scelti direttamente, senza scorrere. */
+function MonthPicker({ month, locale, onPick, onClose }: { month: string; locale: string; onPick: (m: string) => void; onClose: () => void }) {
+  const t = translator(langOf(locale));
+  const [year, setYear] = useState(Number(month.slice(0, 4)));
+  const now = todayISO().slice(0, 7);
+  return (
+    <Sheet title={t('mp.title')} onClose={onClose}>
+      <div className="monthnav year">
+        <button className="iconbtn" aria-label={t('common.prevYear')} onClick={() => setYear(year - 1)}><Icon name="chevron-left" size={20} /></button>
+        <strong>{year}</strong>
+        <button className="iconbtn" aria-label={t('common.nextYear')} onClick={() => setYear(year + 1)}><Icon name="chevron-right" size={20} /></button>
+      </div>
+      <div className="monthgrid">
+        {Array.from({ length: 12 }, (_, i) => {
+          const m = `${year}-${String(i + 1).padStart(2, '0')}`;
+          return <button key={m} className="chip" aria-pressed={m === month} aria-label={monthLabel(m, locale)} onClick={() => onPick(m)}>{monthName(i + 1, locale, 'short').replace('.', '')}</button>;
+        })}
+      </div>
+      <div className="row wrap">
+        <button className="btn" onClick={() => onPick(now)}>{t('mp.today')}</button>
+        <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
+      </div>
+    </Sheet>
   );
 }
 

@@ -51,7 +51,7 @@ Infine vai in **Deployments** e rifai il deploy (**Retry deployment**).
 Attiva anche la verifica in due passaggi sul tuo account Cloudflare.
 
 ## 5. Collega l'app Android
-Nell'app: **Impostazioni → Sincronizzazione tra dispositivi → Il mio server**.
+Nell'app: **Impostazioni → Sincronizzazione → Il mio server**.
 Scrivi l'indirizzo del sito (per esempio `https://tuo-progetto.pages.dev`), premi **Continua** e accedi con email e password.
 
 ## 6. Aggiorna la web app

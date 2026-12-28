@@ -11,6 +11,7 @@ import { backupDue, snoozeBackup } from '../reminders';
 import { Icon, MonthNav, categoryName, money, moneyParts, useT } from '../common';
 import { budgetName } from './Budget';
 import { TxRow } from './Transactions';
+import { Guide } from './Guide';
 
 export function Overview({
   ledger,
@@ -23,6 +24,7 @@ export function Overview({
   onOpenBackup,
   onQuickAdded,
   onOpenAccounts,
+  onNew,
 }: {
   ledger: Ledger;
   month: string;
@@ -34,6 +36,7 @@ export function Overview({
   onOpenBackup?: () => void;
   onQuickAdded?: (id: string) => void;
   onOpenAccounts?: () => void;
+  onNew?: () => void;
 }) {
   const t = useT(ledger);
   const txs = ledger.transactions();
@@ -74,6 +77,7 @@ export function Overview({
           <div className="bignum num">{bal.main}<small>{bal.rest}</small></div>
         </section>
         <button type="button" className="chip billopen" onClick={onOpenBill}><Icon name="users" size={18} /> {t('bill.open')}</button>
+        <Guide ledger={ledger} onNew={onNew} onAccount={onOpenAccounts} onBudget={onOpenBudget} />
         {needBackup && (
           <div className="notice">
             <span>{t('ov.backupDue')}</span>

@@ -8,7 +8,7 @@ import type { IconName } from './icons';
 import { BudgetScreen } from './screens/Budget';
 import { Overview } from './screens/Overview';
 import type { SecureStorage } from '../storage/secureStorage';
-import { SettingsScreen } from './screens/Settings';
+import { SettingsScreen, type Section } from './screens/Settings';
 import { StatsScreen } from './screens/Stats';
 import { TransactionsScreen } from './screens/Transactions';
 import { TransactionSheet } from './TransactionSheet';
@@ -72,8 +72,9 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   useRecurring(ledger, rev);
   useAutoLock(ledger, secure);
   const [tab, setTab] = useState<Tab>('home');
+  const [section, setSection] = useState<Section | null>(null);
   const [month, setMonth] = useState(() => monthOf(todayISO()));
-  const [sheet, setSheet] = useState<{ tx?: Transaction; draft?: BillDraft } | null>(null);
+  const [sheet, setSheet] = useState<{ tx?: Transaction; draft?: BillDraft; copy?: Transaction } | null>(null);
   const [bill, setBill] = useState(false);
   const [tutorial, setTutorial] = useState(() => tutorialWanted(ledger));
   const [news, setNews] = useState(() => newsWanted(ledger));
@@ -113,6 +114,15 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
     return () => window.removeEventListener('keydown', onKey);
   }, [sheet, bill]);
 
+  // Ogni pagina si apre dall'inizio.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, section]);
+  const openSettings = (s: Section | null) => {
+    setSection(s);
+    setTab('settings');
+  };
+
   const edit = (tx: Transaction) => setSheet({ tx });
   const syncLabel =
     sync.status === 'off'
@@ -141,7 +151,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
         )}
         {(sync.status !== 'off' || (sync.wasEnabled && !sync.direct)) && (
           <p className="syncline small">
-            <button type="button" onClick={() => setTab('settings')}>
+            <button type="button" onClick={() => openSettings('sync')}>
               <Icon name="cloud" size={14} /> {syncLabel}
             </button>
           </p>
@@ -149,26 +159,21 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
         {tab === 'home' && sync.status === 'off' && !sync.direct && ledger.transactions().length === 0 && (
           <div className="notice">
             <span>{t('app.otherDevice')}</span>
-            <button className="btn sm primary" onClick={() => setTab('settings')}>{t('app.otherDeviceGo')}</button>
+            <button className="btn sm primary" onClick={() => openSettings('sync')}>{t('app.otherDeviceGo')}</button>
           </div>
         )}
         {tab === 'home' && (
           <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onOpenBill={() => setBill(true)} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')}
-            onOpenBackup={() => {
-              setTab('settings');
-              setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
-            }}
-            onOpenAccounts={() => {
-              setTab('settings');
-              setTimeout(() => document.getElementById('accounts')?.scrollIntoView({ block: 'start' }), 50);
-            }}
+            onOpenBackup={() => openSettings('data')}
+            onOpenAccounts={() => openSettings('accounts')}
+            onNew={() => setSheet({})}
             onQuickAdded={(id) => setToast({ msg: t('app.added'), undo: () => ledger.deleteTransaction(id) })}
           />
         )}
         {tab === 'tx' && <TransactionsScreen ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} />}
         {tab === 'stats' && <StatsScreen ledger={ledger} month={month} onMonth={setMonth} />}
         {tab === 'budget' && <BudgetScreen ledger={ledger} month={month} onMonth={setMonth} />}
-        {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} secure={secure} onTutorial={() => setTutorial(true)} />}
+        {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} secure={secure} onTutorial={() => setTutorial(true)} section={section} onSection={setSection} />}
       </main>
 
       <button className="fab" aria-label={t('app.add')} onClick={() => setSheet({})}><Icon name="plus" size={28} strokeWidth={2.5} /></button>
@@ -180,7 +185,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
           {t('app.add')}
         </button>
         {TABS.map((x) => (
-          <button key={x.id} aria-current={tab === x.id ? 'page' : undefined} onClick={() => setTab(x.id)}>
+          <button key={x.id} aria-current={tab === x.id ? 'page' : undefined} onClick={() => (x.id === 'settings' ? openSettings(null) : setTab(x.id))}>
             <Icon name={x.icon} size={24} />
             {t(x.key)}
           </button>
@@ -195,7 +200,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
           onClose={() => setNews(false)}
           onOpen={() => {
             setNews(false);
-            setTab('settings');
+            openSettings('accounts');
             setTimeout(() => document.getElementById('people')?.scrollIntoView({ block: 'start' }), 50);
           }}
         />
@@ -213,9 +218,12 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
       )}
       {sheet && (
         <TransactionSheet
+          key={sheet.copy ? 'copy' : 'sheet'}
           ledger={ledger}
           tx={sheet.tx}
           draft={sheet.draft}
+          copy={sheet.copy}
+          onDuplicate={(copy) => setSheet({ copy })}
           direct={sync.direct}
           keepLocal={!secure?.enabled}
           onClose={() => setSheet(null)}

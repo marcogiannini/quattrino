@@ -67,7 +67,11 @@ describe('interfaccia (render di fumo)', () => {
       expect(renderToString(<Overview ledger={ledger} month={month} onMonth={noop} onEdit={noop} onOpenBudget={noop} onOpenTransactions={noop} />)).toContain('Panoramica');
       expect(renderToString(<StatsScreen ledger={ledger} month={month} onMonth={noop} />)).toContain('Per categoria');
       expect(renderToString(<BudgetScreen ledger={ledger} month={month} onMonth={noop} />)).toContain('Imposta un budget mensile');
-      expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} />)).toContain('Sincronizzazione tra dispositivi');
+      expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} section={null} onSection={noop} />)).toContain('Conti e persone');
+      expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} section="sync" onSection={noop} />)).toContain('Sincronizzazione tra dispositivi');
+      for (const [section, text] of [['general', 'Valuta'], ['accounts', 'Persone'], ['categories', 'Spese ricorrenti'], ['data', 'Importa da un file'], ['about', 'Informazioni']] as const) {
+        expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} section={section} onSection={noop} />)).toContain(text);
+      }
     }
   });
 

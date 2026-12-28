@@ -273,3 +273,26 @@ label.check input { width: auto; min-height: 0; margin: 0; accent-color: var(--a
 .yearcols.four { grid-template-columns: 1fr 1fr; }
 .yearcols > span { display: grid; font-size: .95rem; }
 .yeartotal { display: flex; margin: 14px 0 0; }
+
+/* Scelta del mese, filtri, impostazioni a sezioni, primi passi. */
+.monthnav .pick { flex: 1; min-width: 0; min-height: 48px; border: 0; border-radius: 12px; background: none; color: var(--text); cursor: pointer; }
+.monthnav .pick strong { display: inline-block; border-bottom: 2px dotted var(--line-strong); }
+@media (min-width: 900px) { .monthnav .pick { flex: none; } .monthnav .pick strong { text-align: center; } }
+.monthgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.monthgrid .chip { justify-content: center; }
+.monthgrid .chip::first-letter { text-transform: uppercase; }
+.searchall { min-height: 48px; display: flex; align-items: center; margin: 0 0 8px; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 12px; padding: 14px 16px; }
+.filters .btn { align-self: end; margin-bottom: 14px; }
+.daterow { margin-bottom: 14px; gap: 8px; }
+.daterow input { flex: 1; min-width: 0; margin: 0; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0 12px; }
+.menu { padding: 4px 16px; }
+.menu .rowbtn { min-height: 56px; }
+.backrow { gap: 12px; margin-bottom: 14px; }
+.backrow h1 { margin: 0; min-width: 0; }
+.guide { padding: 14px 16px 6px; }
+.guide h2 { margin: 0; }
+.guide .rowbtn { min-height: 40px; }
+.guide .rowbtn:disabled { color: var(--muted); cursor: default; }
+.step { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); font-weight: 700; font-size: .9rem; }

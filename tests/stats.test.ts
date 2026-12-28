@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetStatuses, monthlySeries, sumByCategory, totals } from '../src/core/stats';
+import { averageSpend, budgetStatuses, monthlySeries, sumByCategory, totals } from '../src/core/stats';
 import type { Budget, Transaction } from '../src/core/types';
 
 let n = 0;
@@ -87,5 +87,19 @@ describe('budget', () => {
     const [s] = budgetStatuses([b(null, 100000)], data, '2026-11');
     expect(s).toMatchObject({ spentCents: 72000, state: 'ok' });
     expect(budgetStatuses([b(null, 100000)], data, '2026-10')[0]!.spentCents).toBe(8000);
+  });
+});
+
+describe('media per proporre un budget', () => {
+  const m = [tx('expense', 9000, 'cat-casa', '2026-08-10'), tx('expense', 10050, 'cat-casa', '2026-09-10'), tx('expense', 5000, 'cat-svago', '2026-10-10'), tx('income', 99900, 'cat-stipendio', '2026-10-10'), tx('expense', 70000, 'cat-casa', '2026-11-05')];
+  it('tre mesi interi prima di questo, arrotondata all\'unità superiore', () => {
+    expect(averageSpend(m, 'cat-casa', '2026-11-15')).toBe(6400);
+    expect(averageSpend(m, null, '2026-11-15')).toBe(8100);
+  });
+  it('con meno storia divide per i mesi che ci sono; senza spese non propone nulla', () => {
+    expect(averageSpend(m, 'cat-casa', '2026-09-15')).toBe(9000);
+    expect(averageSpend(m, 'cat-animali', '2026-11-15')).toBeNull();
+    expect(averageSpend([], null, '2026-11-15')).toBeNull();
+    expect(averageSpend(m, null, '2026-08-20')).toBeNull();
   });
 });

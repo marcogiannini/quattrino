@@ -5,10 +5,10 @@ import { todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import { centsToInput, parseAmountToCents } from '../core/money';
 import { suggestCategory } from '../core/suggest';
-import type { PaymentMethod, Transaction, TxType } from '../core/types';
+import { PAYMENT_METHODS, type PaymentMethod, type Transaction, type TxType } from '../core/types';
 import { categoryName } from '../i18n';
 import { Icon, Sheet, errorText, useT } from './common';
-import { CategoryPicker, PaymentPicker } from './pickers';
+import { CategoryPicker, paymentName } from './pickers';
 import { PersonPicker, myPerson, personName } from './People';
 import { ReceiptField } from './Receipt';
 import { AccountSelect } from './screens/Accounts';
@@ -17,6 +17,8 @@ export function TransactionSheet({
   ledger,
   tx,
   draft,
+  copy,
+  onDuplicate,
   onClose,
   onDeleted,
   direct,
@@ -26,6 +28,9 @@ export function TransactionSheet({
   tx?: Transaction;
   /** Valori proposti per un movimento nuovo (es. la propria quota di un conto diviso). */
   draft?: { amountCents: number; note: string };
+  /** Movimento di cui il nuovo è una copia, con la data di oggi. */
+  copy?: Transaction;
+  onDuplicate?: (tx: Transaction) => void;
   onClose: () => void;
   onDeleted: (id: string) => void;
   /** Sito con accesso: si possono allegare foto. */
@@ -33,20 +38,21 @@ export function TransactionSheet({
   keepLocal: boolean;
 }) {
   const t = useT(ledger);
-  const [type, setType] = useState<TxType>(tx?.type ?? 'expense');
-  const [amount, setAmount] = useState(tx ? centsToInput(tx.amountCents) : draft ? centsToInput(draft.amountCents) : '');
+  const src = tx ?? copy;
+  const [type, setType] = useState<TxType>(src?.type ?? 'expense');
+  const [amount, setAmount] = useState(src ? centsToInput(src.amountCents) : draft ? centsToInput(draft.amountCents) : '');
   const [date, setDate] = useState(tx?.date ?? todayISO());
-  const [note, setNote] = useState(tx?.note ?? draft?.note ?? '');
+  const [note, setNote] = useState(src?.note ?? draft?.note ?? '');
   // Per un movimento nuovo si propone l'ultimo metodo usato: di solito si paga sempre allo stesso modo.
-  const [payment, setPayment] = useState<PaymentMethod | undefined>(tx ? tx.payment : ledger.transactions()[0]?.payment);
+  const [payment, setPayment] = useState<PaymentMethod | undefined>(src ? src.payment : ledger.transactions()[0]?.payment);
   const [error, setError] = useState('');
   // Come per il metodo di pagamento, si ripropone l'ultimo conto usato.
   const [accountId, setAccountId] = useState(() => {
-    const last = tx ? tx.accountId : ledger.transactions().find((x) => x.accountId)?.accountId;
+    const last = src ? src.accountId : ledger.transactions().find((x) => x.accountId)?.accountId;
     return last && ledger.account(last) ? last : '';
   });
   // Un movimento nuovo è di chi usa questo dispositivo.
-  const [personId, setPersonId] = useState(() => (tx ? (personName(ledger, t, tx.personId) ? tx.personId! : '') : myPerson(ledger)));
+  const [personId, setPersonId] = useState(() => (src ? (personName(ledger, t, src.personId) ? src.personId! : '') : myPerson(ledger)));
   const [receiptId, setReceiptId] = useState(tx?.receiptId);
   const [uploading, setUploading] = useState(false);
 
@@ -60,12 +66,12 @@ export function TransactionSheet({
       .categories({ includeArchived: false })
       .filter((c) => c.kind === 'both' || c.kind === type)
       .sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) || rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
-    const current = tx && tx.type === type ? ledger.category(tx.categoryId) : undefined;
+    const current = src && src.type === type ? ledger.category(src.categoryId) : undefined;
     return current && !list.some((c) => c.id === current.id) ? [current, ...list] : list;
-  }, [ledger, type, tx]);
-  const [categoryId, setCategoryId] = useState(tx?.categoryId ?? options[0]?.id ?? '');
+  }, [ledger, type, src]);
+  const [categoryId, setCategoryId] = useState(src?.categoryId ?? options[0]?.id ?? '');
   // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
-  const [picked, setPicked] = useState(!!tx);
+  const [picked, setPicked] = useState(!!src);
   const suggested = useMemo(
     () => (picked ? undefined : suggestCategory(note, type, ledger.transactions(), new Set(options.map((c) => c.id)))),
     [picked, note, type, ledger, options],
@@ -113,6 +119,11 @@ export function TransactionSheet({
           {t('sheet.amount', { currency: ledger.settings.currency })}
           <input inputMode="decimal" autoFocus placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={error ? true : undefined} />
         </label>
+        <div className="row daterow">
+          <input type="date" aria-label={t('sheet.date')} value={date} onChange={(e) => setDate(e.target.value)} />
+          <button type="button" className="chip" aria-pressed={date === todayISO()} onClick={() => setDate(todayISO())}>{t('sheet.today')}</button>
+          <button type="button" className="chip" aria-pressed={date === addDays(todayISO(), -1)} onClick={() => setDate(addDays(todayISO(), -1))}>{t('sheet.yesterday')}</button>
+        </div>
         <CategoryPicker
           options={options}
           value={effectiveCategory}
@@ -144,23 +155,24 @@ export function TransactionSheet({
             </button>
           </div>
         )}
-        <PersonPicker ledger={ledger} type={type} value={personId} onChange={setPersonId} />
-        <PaymentPicker value={payment} onChange={setPayment} t={t} />
-        <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
-        <div className="field">
-          <label htmlFor="tx-date" className="field-label">{t('sheet.date')}</label>
-          <div className="row">
-            <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            <button type="button" className="chip" aria-pressed={date === todayISO()} onClick={() => setDate(todayISO())}>{t('sheet.today')}</button>
-            <button type="button" className="chip" aria-pressed={date === addDays(todayISO(), -1)} onClick={() => setDate(addDays(todayISO(), -1))}>{t('sheet.yesterday')}</button>
-          </div>
+        <div className="pair">
+          <label>
+            {t('sheet.payment')}
+            <select value={payment ?? ''} onChange={(e) => setPayment((e.target.value || undefined) as PaymentMethod | undefined)}>
+              <option value="">{t('sheet.payNone')}</option>
+              {PAYMENT_METHODS.map((p) => <option key={p} value={p}>{paymentName(t, p)}</option>)}
+            </select>
+          </label>
+          <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         </div>
+        <PersonPicker ledger={ledger} type={type} value={personId} onChange={setPersonId} />
         <label>
           {t('sheet.note')}
           <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         {suggested && <p className="muted small" role="status">{t('sheet.suggested', { name: nameOf(suggested) })}</p>}
         {direct && <ReceiptField ledger={ledger} id={receiptId} keepLocal={keepLocal} onChange={setReceiptId} onBusy={setUploading} />}
+        {tx && onDuplicate && <button type="button" className="btn" onClick={() => onDuplicate(tx)}>{t('sheet.duplicate')}</button>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">
           {tx ? (

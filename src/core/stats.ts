@@ -1,4 +1,4 @@
-import { monthsBetween } from './dates';
+import { addMonths, monthsBetween } from './dates';
 import type { Budget, PaymentMethod, Transaction, TxType } from './types';
 
 /** Funzioni pure sulle liste di movimenti ATTIVI (già senza tombstone). */
@@ -206,4 +206,18 @@ export function compareByCategory(
       return { categoryId, currentCents, previousCents, deltaCents: currentCents - previousCents };
     })
     .sort((a, b) => Math.abs(b.deltaCents) - Math.abs(a.deltaCents) || a.categoryId.localeCompare(b.categoryId));
+}
+
+/**
+ * Spesa media degli ultimi tre mesi interi (o di quelli con dati, se sono meno), arrotondata all'unità superiore.
+ * `categoryId` null = tutte le uscite. null se non c'è niente da proporre.
+ */
+export function averageSpend(txs: readonly Transaction[], categoryId: string | null, today: string): number | null {
+  if (txs.length === 0) return null;
+  const first = txs.reduce((min, t) => (t.date < min ? t.date : min), '9999').slice(0, 7);
+  const current = today.slice(0, 7);
+  const months = monthsBetween(addMonths(current, -3), addMonths(current, -1)).filter((m) => m >= first);
+  let sum = 0;
+  for (const t of txs) if (t.type === 'expense' && (categoryId === null || t.categoryId === categoryId) && months.includes(t.date.slice(0, 7))) sum += t.amountCents;
+  return sum === 0 ? null : Math.ceil(sum / months.length / 100) * 100;
 }

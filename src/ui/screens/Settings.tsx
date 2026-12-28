@@ -6,7 +6,8 @@ import { BackupError, exportBackup, readBackup } from '../../core/backup';
 import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
 import { LANGUAGES, langOf } from '../../i18n';
-import { CategoryIcon, categoryName, errorText, useT } from '../common';
+import { CategoryIcon, Icon, categoryName, errorText, useT } from '../common';
+import type { IconName } from '../icons';
 import { ImportPanel } from './ImportPanel';
 import { RecurringPanel } from './Recurring';
 import { markBackup } from '../reminders';
@@ -459,9 +460,21 @@ function SecurityPanel({ ledger, secure, sync }: { ledger: Ledger; secure: Secur
   );
 }
 
-export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: Ledger; sync: SyncUi; secure?: SecureStorage; onTutorial?: () => void }) {
+export type Section = 'general' | 'accounts' | 'categories' | 'sync' | 'data' | 'security' | 'about';
+const SECTIONS: { id: Section; icon: IconName }[] = [
+  { id: 'accounts', icon: 'wallet' },
+  { id: 'categories', icon: 'tag' },
+  { id: 'data', icon: 'package' },
+  { id: 'sync', icon: 'cloud' },
+  { id: 'security', icon: 'shield-check' },
+  { id: 'general', icon: 'settings' },
+  { id: 'about', icon: 'ellipsis' },
+];
+
+function GeneralPanel({ ledger }: { ledger: Ledger }) {
   const t = useT(ledger);
   const [error, setError] = useState('');
+  const [theme, setThemeState] = useState<Theme>(getTheme);
   const update = (patch: { currency?: string; locale?: string }) => {
     try {
       ledger.updateSettings(patch);
@@ -470,11 +483,8 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: L
       setError(errorText(err, ledger));
     }
   };
-  const [theme, setThemeState] = useState<Theme>(getTheme);
   return (
-    <>
-      <h1>{t('se.title')}</h1>
-      <div className="card">
+    <div className="card">
         <h2>{t('se.language')}</h2>
         <label>
           {t('se.languageHelp')}
@@ -497,17 +507,13 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: L
         </label>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      <AccountPanel ledger={ledger} sync={sync} />
-      {secure && <SecurityPanel ledger={ledger} secure={secure} sync={sync} />}
-      <PeoplePanel ledger={ledger} />
-      <AccountsPanel ledger={ledger} />
-      <RecurringPanel ledger={ledger} />
-      <Categories ledger={ledger} />
-      <SyncPanel ledger={ledger} sync={sync} />
-      <HistoryPanel ledger={ledger} sync={sync} />
-      <BackupPanel ledger={ledger} />
-      <DuplicatesPanel ledger={ledger} />
-      <ImportPanel ledger={ledger} />
+  );
+}
+
+function AboutPanel({ ledger, onTutorial }: { ledger: Ledger; onTutorial?: () => void }) {
+  const t = useT(ledger);
+  return (
+    <>
       <div className="card">
         <h2>{t('an.title')}</h2>
         <p>{t('an.text')}</p>
@@ -521,6 +527,54 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial }: { ledger: L
       </div>
       {onTutorial && <button type="button" className="btn" onClick={onTutorial}>{t('tut.again')}</button>}
       <p className="muted small">{t('se.footer', { version: __APP_VERSION__, id: ledger.deviceId })}</p>
+    </>
+  );
+}
+
+/** Un menu di sezioni; `section` null = il menu. */
+export function SettingsScreen({ ledger, sync, secure, onTutorial, section, onSection }: {
+  ledger: Ledger;
+  sync: SyncUi;
+  secure?: SecureStorage;
+  onTutorial?: () => void;
+  section: Section | null;
+  onSection: (s: Section | null) => void;
+}) {
+  const t = useT(ledger);
+  if (section === null) {
+    return (
+      <>
+        <h1>{t('se.title')}</h1>
+        <ul className="list card menu">
+          {SECTIONS.filter((s) => s.id !== 'security' || secure).map((s) => (
+            <li key={s.id}>
+              <button className="rowbtn" onClick={() => onSection(s.id)}>
+                <span className="dot" aria-hidden="true"><Icon name={s.icon} size={20} /></span>
+                <span className="rowmain">
+                  <strong>{t(`se.s.${s.id}`)}</strong>
+                  <span className="muted small">{t(`se.d.${s.id}`)}</span>
+                </span>
+                <Icon name="chevron-right" size={20} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="row backrow">
+        <button className="iconbtn" aria-label={t('common.back')} onClick={() => onSection(null)}><Icon name="chevron-left" size={20} /></button>
+        <h1>{t(`se.s.${section}`)}</h1>
+      </div>
+      {section === 'general' && <GeneralPanel ledger={ledger} />}
+      {section === 'accounts' && <><AccountsPanel ledger={ledger} /><PeoplePanel ledger={ledger} /></>}
+      {section === 'categories' && <><RecurringPanel ledger={ledger} /><Categories ledger={ledger} /></>}
+      {section === 'sync' && <><SyncPanel ledger={ledger} sync={sync} /><HistoryPanel ledger={ledger} sync={sync} /><AccountPanel ledger={ledger} sync={sync} /></>}
+      {section === 'data' && <><BackupPanel ledger={ledger} /><ImportPanel ledger={ledger} /><DuplicatesPanel ledger={ledger} /></>}
+      {section === 'security' && secure && <SecurityPanel ledger={ledger} secure={secure} sync={sync} />}
+      {section === 'about' && <AboutPanel ledger={ledger} onTutorial={onTutorial} />}
     </>
   );
 }
