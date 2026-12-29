@@ -18,6 +18,8 @@ L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si 
 
 È la versione di Quattrino come **app nativa per Android**: stesse funzioni e stesso aspetto della web app, nelle stesse cinque lingue. Funziona senza account e tiene i dati sul telefono; se vuoi, li sincronizza con la web app installata sul tuo server. La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti.
 
+Dalla versione 0.14.0 l'app Android ha una funzione **sperimentale** in più: legge gli scontrini da una foto e compila importo, data, pagamento e negozio. La lettura avviene sul telefono, senza inviare la foto a nessuno. Per ora nella web app non c'è.
+
 **Dove scaricarla:** sul Google Play Store, per ora in **prova chiusa**, riservata a chi è nell’elenco dei tester.
 
 1. Scrivi a [info@marcosbox.com](mailto:info@marcosbox.com) indicando l’indirizzo Google che usi sul telefono.
