@@ -2,6 +2,16 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.12.0] — 2026-12-29
+
+### Aggiunto
+
+- Impostazioni → Informazioni: un link per sostenere il progetto su Ko-fi. È un collegamento semplice: nessuno script esterno, nessun dato inviato, nessuna funzione a pagamento.
+
+### Compatibilità
+
+- Il formato dei dati non cambia.
+
 ## [1.11.0] — 2026-12-28
 
 ### Aggiunto

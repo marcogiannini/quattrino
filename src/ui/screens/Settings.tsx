@@ -525,6 +525,11 @@ function AboutPanel({ ledger, onTutorial }: { ledger: Ledger; onTutorial?: () =>
         <p>{t('about.mail')} <a href="mailto:info@marcosbox.com">info@marcosbox.com</a></p>
         <p>{t('about.blog')}: <a href="https://marcosbox.com" target="_blank" rel="noopener noreferrer">marcosbox.com</a></p>
       </div>
+      <div className="card">
+        <h2>{t('kofi.title')}</h2>
+        <p>{t('kofi.text')}</p>
+        <p><a href="https://ko-fi.com/marcosbox" target="_blank" rel="noopener noreferrer">{t('kofi.link')}</a></p>
+      </div>
       {onTutorial && <button type="button" className="btn" onClick={onTutorial}>{t('tut.again')}</button>}
       <p className="muted small">{t('se.footer', { version: __APP_VERSION__, id: ledger.deviceId })}</p>
     </>
