@@ -61,7 +61,7 @@ export interface Account extends Stamped {
   since: string;
 }
 
-/** Giroconto: sposta denaro tra due conti, non è né entrata né uscita. */
+/** Trasferimento: sposta denaro tra due conti, non è né entrata né uscita. */
 export interface Transfer extends Stamped {
   fromId: string;
   toId: string;
@@ -131,7 +131,7 @@ export interface Snapshot {
   budgets: Record<string, Budget>;
   /** Novità dello schema 2: regole di ricorrenza. */
   recurring: Record<string, RecurringRule>;
-  /** Novità dello schema 4: conti, giroconti e obiettivi. */
+  /** Novità dello schema 4: conti, trasferimenti e obiettivi. */
   accounts: Record<string, Account>;
   transfers: Record<string, Transfer>;
   goals: Record<string, Goal>;

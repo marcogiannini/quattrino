@@ -4,13 +4,14 @@ import { myPerson } from '../People';
 import type { Ledger } from '../../core/ledger';
 import { budgetStatuses, frequentExpenses, totals, type BudgetStatus, type FrequentExpense } from '../../core/stats';
 import type { TFn } from '../../i18n';
-import type { Transaction } from '../../core/types';
+import { movements } from '../../core/movements';
+import type { Transaction, Transfer } from '../../core/types';
 import { accountBalance, goalStatus, upcoming } from '../../core/planning';
 import { dateLabel } from '../../core/dates';
 import { backupDue, snoozeBackup } from '../reminders';
 import { Icon, MonthNav, categoryName, money, moneyParts, useT } from '../common';
 import { budgetName } from './Budget';
-import { TxRow } from './Transactions';
+import { MovementRow } from './Transactions';
 import { Guide } from './Guide';
 
 export function Overview({
@@ -18,6 +19,7 @@ export function Overview({
   month,
   onMonth,
   onEdit,
+  onTransfer,
   onOpenBudget,
   onOpenBill,
   onOpenTransactions,
@@ -30,6 +32,7 @@ export function Overview({
   month: string;
   onMonth: (m: string) => void;
   onEdit: (tx: Transaction) => void;
+  onTransfer: (x: Transfer) => void;
   onOpenBudget: () => void;
   onOpenBill?: () => void;
   onOpenTransactions: () => void;
@@ -46,7 +49,8 @@ export function Overview({
   const sorted = [...all].sort((a, b) => b.ratio - a.ratio);
   const main = all.find((b) => b.budget.categoryId === null) ?? sorted[0];
   const minis = sorted.filter((b) => b !== main).slice(0, 3);
-  const recent = txs.filter((x) => x.date >= from && x.date <= to).slice(0, 7);
+  const inMonth = (x: { date: string }) => x.date >= from && x.date <= to;
+  const recent = movements(txs.filter(inMonth), ledger.transfers().filter(inMonth)).slice(0, 7);
   const bal = moneyParts(ledger, tot.netCents);
   const today = todayISO();
   const usable = new Set(ledger.categories().filter((c) => !c.archived).map((c) => c.id));
@@ -72,11 +76,26 @@ export function Overview({
       <div className="home-l">
         <h1 className="sr-only">{t('nav.home')}</h1>
         <MonthNav month={month} onChange={onMonth} locale={ledger.settings.locale} />
-        <section className="balance" aria-label={t('ov.balance')}>
+        <section className="card balance" aria-label={t('ov.balance')}>
           <div className="cap">{t('ov.balance')}</div>
           <div className="bignum num">{bal.main}<small>{bal.rest}</small></div>
+          <dl className="flows">
+            <div><dt>{t('common.income')}</dt><dd className="num">+{money(ledger, tot.incomeCents)}</dd></div>
+            <div><dt>{t('common.expenses')}</dt><dd className="num">−{money(ledger, tot.expenseCents)}</dd></div>
+          </dl>
         </section>
-        <button type="button" className="chip billopen" onClick={onOpenBill}><Icon name="users" size={18} /> {t('bill.open')}</button>
+        <div className="quickrow" role="group" aria-label={t('ov.quick')}>
+          <button type="button" className="chip" onClick={onOpenBill}><Icon name="users" size={18} /> {t('bill.open')}</button>
+            {quick.map((f) => {
+                const label = f.note || categoryName(t, ledger.category(f.categoryId));
+                return (
+                  <button key={`${f.categoryId}|${f.amountCents}|${f.note}|${f.payment ?? ''}|${f.accountId ?? ''}`} className="chip" onClick={() => quickAdd(f)}>
+                    <span>{label}</span>
+                    <strong className="num">{money(ledger, f.amountCents)}</strong>
+                  </button>
+                );
+              })}
+        </div>
         <Guide ledger={ledger} onNew={onNew} onAccount={onOpenAccounts} onBudget={onOpenBudget} />
         {needBackup && (
           <div className="notice">
@@ -87,73 +106,8 @@ export function Overview({
             </span>
           </div>
         )}
-        {quick.length > 0 && (
-          <section aria-label={t('ov.quick')}>
-            <h2>{t('ov.quick')}</h2>
-            <div className="quick">
-              {quick.map((f) => {
-                const label = f.note || categoryName(t, ledger.category(f.categoryId));
-                return (
-                  <button key={`${f.categoryId}|${f.amountCents}|${f.note}|${f.payment ?? ''}|${f.accountId ?? ''}`} className="btn" onClick={() => quickAdd(f)}>
-                    <span>{label}</span>
-                    <strong className="num">{money(ledger, f.amountCents)}</strong>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        <dl className="flows">
-          <div><dt>{t('common.income')}</dt><dd className="num">+{money(ledger, tot.incomeCents)}</dd></div>
-          <div><dt>{t('common.expenses')}</dt><dd className="num">−{money(ledger, tot.expenseCents)}</dd></div>
-        </dl>
-
-        {accounts.length > 0 && (
-          <section aria-label={t('ac.title')}>
-            <h2>{t('ac.title')}</h2>
-            <ul className="list">
-              {accounts.map(({ a, balance }) => (
-                <li key={a.id}><span className="grow">{a.name}</span><strong className="num">{money(ledger, balance)}</strong></li>
-              ))}
-            </ul>
-            <button className="btn" onClick={onOpenAccounts}>{t('ac.manage')}</button>
-          </section>
-        )}
-
-        {soon.length > 0 && (
-          <section aria-label={t('up.title')}>
-            <h2>{t('up.title')}</h2>
-            <ul className="list">
-              {soon.slice(0, 5).map((u) => (
-                <li key={`${u.rule.id}-${u.date}`}>
-                  <span className="grow">{u.rule.note || categoryName(t, ledger.category(u.rule.categoryId))}<span className="muted small"> · {dateLabel(u.date, lc)}</span></span>
-                  <strong className="num">{u.rule.type === 'income' ? '+' : '−'}{money(ledger, u.rule.amountCents)}</strong>
-                </li>
-              ))}
-            </ul>
-            {soon.length > 5 && <p className="muted small">{t('up.more', { n: soon.length - 5 })}</p>}
-            <p className="small">{t(accounts.length ? 'up.availableAccounts' : 'up.availableMonth', { amount: money(ledger, base - due), due: money(ledger, due) })}</p>
-          </section>
-        )}
-
-        {goals.length > 0 && (
-          <section aria-label={t('go.title')}>
-            <h2>{t('go.title')}</h2>
-            {goals.map((g) => {
-              const s = goalStatus(g, today);
-              return (
-                <div key={g.id} className="goal">
-                  <div className="row between"><span>{g.name}</span><strong>{Math.floor(s.ratio * 100)}%</strong></div>
-                  <div className="track"><div className="fill" style={{ width: `${Math.min(100, s.ratio * 100)}%`, background: 'var(--accent)' }} /></div>
-                </div>
-              );
-            })}
-            <button className="btn" onClick={onOpenBudget}>{t('ov.manage')}</button>
-          </section>
-        )}
-
-        <section aria-label={t('nav.budget')}>
+        <section className="card" aria-label={t('nav.budget')}>
+          <CardHead title={t('nav.budget')} action={t('ov.manage')} onClick={onOpenBudget} />
           {main ? (
             <>
               <div className="meter-head">
@@ -179,28 +133,78 @@ export function Overview({
                   ))}
                 </div>
               )}
-              <button className="btn" onClick={onOpenBudget}>{t('ov.manage')}</button>
             </>
           ) : (
-            <>
-              <p className="muted">{t('ov.noBudget')}</p>
-              <button className="btn" onClick={onOpenBudget}>{t('ov.manage')}</button>
-            </>
+            <p className="muted">{t('ov.noBudget')}</p>
           )}
         </section>
+
+        {(accounts.length > 0 || soon.length > 0) && (
+          <section className="card" aria-label={t(accounts.length ? 'ac.title' : 'up.title')}>
+            {accounts.length > 0 && (
+              <>
+            <CardHead title={t('ac.title')} action={t('ov.manage')} onClick={onOpenAccounts} />
+            <ul className="list">
+              {accounts.map(({ a, balance }) => (
+                <li key={a.id}><span className="grow">{a.name}</span><strong className="num">{money(ledger, balance)}</strong></li>
+              ))}
+            </ul>
+              </>
+            )}
+            {soon.length > 0 && (
+              <>
+            {accounts.length > 0 ? <h3 className="sub">{t('up.title')}</h3> : <h2>{t('up.title')}</h2>}
+            <ul className="list">
+              {soon.slice(0, 5).map((u) => (
+                <li key={`${u.rule.id}-${u.date}`}>
+                  <span className="grow">{u.rule.note || categoryName(t, ledger.category(u.rule.categoryId))}<span className="muted small"> · {dateLabel(u.date, lc)}</span></span>
+                  <strong className="num">{u.rule.type === 'income' ? '+' : '−'}{money(ledger, u.rule.amountCents)}</strong>
+                </li>
+              ))}
+            </ul>
+            {soon.length > 5 && <p className="muted small">{t('up.more', { n: soon.length - 5 })}</p>}
+            <p className="small">{t(accounts.length ? 'up.availableAccounts' : 'up.availableMonth', { amount: money(ledger, base - due), due: money(ledger, due) })}</p>
+              </>
+            )}
+          </section>
+        )}
       </div>
 
       <div className="home-r">
-        <div className="row between block-head">
-          <h2>{t('ov.recent')}</h2>
-          <button className="btn" onClick={onOpenTransactions}>{t('ov.seeAll')}</button>
-        </div>
-        {recent.length === 0 ? (
-          <p className="empty">{t('ov.empty')}</p>
-        ) : (
-          <div className="txlist">{recent.map((x) => <TxRow key={x.id} ledger={ledger} tx={x} onClick={() => onEdit(x)} />)}</div>
+        <section className="card" aria-label={t('ov.recent')}>
+          <CardHead title={t('ov.recent')} action={t('ov.seeAll')} onClick={onOpenTransactions} />
+          {recent.length === 0 ? (
+            <p className="empty">{t('ov.empty')}</p>
+          ) : (
+            <div className="txlist">{recent.map((x) => <MovementRow key={x.id} ledger={ledger} item={x} onEdit={onEdit} onTransfer={onTransfer} />)}</div>
+          )}
+        </section>
+
+        {goals.length > 0 && (
+          <section className="card" aria-label={t('go.title')}>
+            <CardHead title={t('go.title')} action={t('ov.manage')} onClick={onOpenBudget} />
+            {goals.map((g) => {
+              const s = goalStatus(g, today);
+              return (
+                <div key={g.id} className="goal">
+                  <div className="row between"><span>{g.name}</span><strong>{Math.floor(s.ratio * 100)}%</strong></div>
+                  <div className="track"><div className="fill" style={{ width: `${Math.min(100, s.ratio * 100)}%`, background: 'var(--accent)' }} /></div>
+                </div>
+              );
+            })}
+          </section>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Titolo di un riquadro, con a destra il collegamento alla pagina completa. */
+function CardHead({ title, action, onClick }: { title: string; action: string; onClick?: () => void }) {
+  return (
+    <div className="cardhead">
+      <h2>{title}</h2>
+      <button type="button" onClick={onClick} aria-label={`${title}: ${action}`}>{action} <Icon name="chevron-right" size={16} /></button>
     </div>
   );
 }

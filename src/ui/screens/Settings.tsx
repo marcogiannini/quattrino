@@ -7,6 +7,7 @@ import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
 import { LANGUAGES, langOf } from '../../i18n';
 import { CategoryIcon, Icon, categoryName, errorText, useT } from '../common';
+import type { Key } from '../../i18n';
 import type { IconName } from '../icons';
 import { ImportPanel } from './ImportPanel';
 import { RecurringPanel } from './Recurring';
@@ -461,14 +462,10 @@ function SecurityPanel({ ledger, secure, sync }: { ledger: Ledger; secure: Secur
 }
 
 export type Section = 'general' | 'accounts' | 'categories' | 'sync' | 'data' | 'security' | 'about';
-const SECTIONS: { id: Section; icon: IconName }[] = [
-  { id: 'accounts', icon: 'wallet' },
-  { id: 'categories', icon: 'tag' },
-  { id: 'data', icon: 'package' },
-  { id: 'sync', icon: 'cloud' },
-  { id: 'security', icon: 'shield-check' },
-  { id: 'general', icon: 'settings' },
-  { id: 'about', icon: 'ellipsis' },
+const GROUPS: { title: Key; items: { id: Section; icon: IconName }[] }[] = [
+  { title: 'se.g.money', items: [{ id: 'accounts', icon: 'wallet' }, { id: 'categories', icon: 'tag' }] },
+  { title: 'se.g.data', items: [{ id: 'sync', icon: 'cloud' }, { id: 'data', icon: 'package' }, { id: 'security', icon: 'shield-check' }] },
+  { title: 'se.g.app', items: [{ id: 'general', icon: 'settings' }, { id: 'about', icon: 'ellipsis' }] },
 ];
 
 function GeneralPanel({ ledger }: { ledger: Ledger }) {
@@ -550,8 +547,11 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial, section, onSe
     return (
       <>
         <h1>{t('se.title')}</h1>
+        {GROUPS.map((g) => (
+        <section key={g.title} aria-label={t(g.title)}>
+        <h2 className="grouptitle">{t(g.title)}</h2>
         <ul className="list card menu">
-          {SECTIONS.filter((s) => s.id !== 'security' || secure).map((s) => (
+          {g.items.filter((s) => s.id !== 'security' || secure).map((s) => (
             <li key={s.id}>
               <button className="rowbtn" onClick={() => onSection(s.id)}>
                 <span className="dot" aria-hidden="true"><Icon name={s.icon} size={20} /></span>
@@ -564,6 +564,8 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial, section, onSe
             </li>
           ))}
         </ul>
+        </section>
+        ))}
       </>
     );
   }

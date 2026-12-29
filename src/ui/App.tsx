@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { monthOf, todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
-import type { Transaction } from '../core/types';
+import type { Transaction, Transfer } from '../core/types';
 import type { Key } from '../i18n';
 import { Icon, useT } from './common';
 import type { IconName } from './icons';
@@ -74,7 +74,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   const [tab, setTab] = useState<Tab>('home');
   const [section, setSection] = useState<Section | null>(null);
   const [month, setMonth] = useState(() => monthOf(todayISO()));
-  const [sheet, setSheet] = useState<{ tx?: Transaction; draft?: BillDraft; copy?: Transaction } | null>(null);
+  const [sheet, setSheet] = useState<{ tx?: Transaction; transfer?: Transfer; draft?: BillDraft; copy?: Transaction } | null>(null);
   const [bill, setBill] = useState(false);
   const [tutorial, setTutorial] = useState(() => tutorialWanted(ledger));
   const [news, setNews] = useState(() => newsWanted(ledger));
@@ -124,6 +124,7 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
   };
 
   const edit = (tx: Transaction) => setSheet({ tx });
+  const editTransfer = (transfer: Transfer) => setSheet({ transfer });
   const syncLabel =
     sync.status === 'off'
       ? t('app.sync.stopped')
@@ -163,14 +164,14 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
           </div>
         )}
         {tab === 'home' && (
-          <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onOpenBill={() => setBill(true)} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')}
+          <Overview ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onTransfer={editTransfer} onOpenBill={() => setBill(true)} onOpenBudget={() => setTab('budget')} onOpenTransactions={() => setTab('tx')}
             onOpenBackup={() => openSettings('data')}
             onOpenAccounts={() => openSettings('accounts')}
             onNew={() => setSheet({})}
             onQuickAdded={(id) => setToast({ msg: t('app.added'), undo: () => ledger.deleteTransaction(id) })}
           />
         )}
-        {tab === 'tx' && <TransactionsScreen ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} />}
+        {tab === 'tx' && <TransactionsScreen ledger={ledger} month={month} onMonth={setMonth} onEdit={edit} onTransfer={editTransfer} />}
         {tab === 'stats' && <StatsScreen ledger={ledger} month={month} onMonth={setMonth} />}
         {tab === 'budget' && <BudgetScreen ledger={ledger} month={month} onMonth={setMonth} />}
         {tab === 'settings' && <SettingsScreen ledger={ledger} sync={sync} secure={secure} onTutorial={() => setTutorial(true)} section={section} onSection={setSection} />}
@@ -221,13 +222,18 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
           key={sheet.copy ? 'copy' : 'sheet'}
           ledger={ledger}
           tx={sheet.tx}
+          transfer={sheet.transfer}
           draft={sheet.draft}
           copy={sheet.copy}
           onDuplicate={(copy) => setSheet({ copy })}
           direct={sync.direct}
           keepLocal={!secure?.enabled}
           onClose={() => setSheet(null)}
-          onDeleted={(id) => setToast({ msg: t('app.deleted'), undo: () => ledger.restoreTransaction(id) })}
+          onDeleted={(undo) => setToast({ msg: t('app.deleted'), undo })}
+          onOpenAccounts={() => {
+            setSheet(null);
+            openSettings('accounts');
+          }}
         />
       )}
       {toast && (

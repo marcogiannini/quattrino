@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { exportBackup, readBackup } from '../src/core/backup';
 import { Ledger } from '../src/core/ledger';
+import { movements } from '../src/core/movements';
 import { mergeSnapshots } from '../src/core/merge';
 import { accountBalance, goalStatus, upcoming } from '../src/core/planning';
 import { parseSnapshot } from '../src/core/snapshot';
@@ -11,18 +12,50 @@ import { d1History, d1Receipts, d1Table, handleApi } from '../server/api';
 
 const open = () => Ledger.open(new MemoryStorage(), { locale: 'it-IT' });
 
-describe('conti, giroconti, obiettivi', () => {
-  it('il saldo parte dalla data indicata e i giroconti non sono spese', async () => {
+describe('conti, trasferimenti, obiettivi', () => {
+  it('un trasferimento si modifica, si elimina e si ripristina senza cambiare id', async () => {
+    const l = await open();
+    const a = l.saveAccount({ name: 'Banca', openingCents: 0, since: '2026-12-01' });
+    const b = l.saveAccount({ name: 'Contanti', openingCents: 0, since: '2026-12-01' });
+    const tr = l.saveTransfer({ fromId: a.id, toId: b.id, amountCents: 100, date: '2026-12-03' });
+    l.saveTransfer({ id: tr.id, fromId: b.id, toId: a.id, amountCents: 250, date: '2026-12-04', note: 'x' });
+    expect(l.transfers()).toHaveLength(1);
+    expect(l.transfers()[0]).toMatchObject({ id: tr.id, fromId: b.id, toId: a.id, amountCents: 250, date: '2026-12-04', note: 'x' });
+    l.deleteTransfer(tr.id);
+    expect(l.transfers()).toHaveLength(0);
+    expect(() => l.saveTransfer({ id: tr.id, fromId: a.id, toId: b.id, amountCents: 1, date: '2026-12-04' })).toThrow();
+    l.restoreTransfer(tr.id);
+    // Un conto eliminato può restare dov'era, ma non essere scelto di nuovo altrove.
+    l.deleteAccount(b.id);
+    expect(l.saveTransfer({ id: tr.id, fromId: b.id, toId: a.id, amountCents: 300, date: '2026-12-04' }).amountCents).toBe(300);
+    expect(() => l.saveTransfer({ fromId: b.id, toId: a.id, amountCents: 1, date: '2026-12-04' })).toThrow();
+    expect(() => l.saveTransfer({ id: tr.id, fromId: a.id, toId: b.id, amountCents: 1, date: '2026-12-04' })).toThrow();
+    parseSnapshot(JSON.parse(JSON.stringify(l.getSnapshot())));
+  });
+
+  it('i trasferimenti stanno tra i movimenti, in ordine di data e di inserimento', async () => {
+    const l = await open();
+    const a = l.saveAccount({ name: 'Banca', openingCents: 0, since: '2026-12-01' });
+    const b = l.saveAccount({ name: 'Contanti', openingCents: 0, since: '2026-12-01' });
+    const tx = (date: string) => l.addTransaction({ type: 'expense', amountCents: 200, categoryId: 'cat-casa', date }).id;
+    const first = tx('2026-12-03');
+    const tr = l.saveTransfer({ fromId: a.id, toId: b.id, amountCents: 100, date: '2026-12-03' }).id;
+    const last = tx('2026-12-03');
+    const later = tx('2026-12-05');
+    expect(movements(l.transactions(), l.transfers()).map((x) => x.id)).toEqual([later, last, tr, first]);
+  });
+
+  it('il saldo parte dalla data indicata e i trasferimenti non sono spese', async () => {
     const l = await open();
     const cash = l.saveAccount({ name: 'Contanti', openingCents: 5000, since: '2026-12-01' });
     const bank = l.saveAccount({ name: 'Banca', openingCents: -1000, since: '2026-12-01' });
     l.addTransaction({ type: 'expense', amountCents: 200, categoryId: 'cat-casa', date: '2026-11-30', accountId: cash.id });
     l.addTransaction({ type: 'expense', amountCents: 700, categoryId: 'cat-casa', date: '2026-12-02', accountId: cash.id });
-    l.addTransfer({ fromId: bank.id, toId: cash.id, amountCents: 3000, date: '2026-12-03' });
+    l.saveTransfer({ fromId: bank.id, toId: cash.id, amountCents: 3000, date: '2026-12-03' });
     const bal = (a: typeof cash) => accountBalance(a, l.transactions(), l.transfers(), '2026-12-23');
     expect([bal(cash), bal(bank)]).toEqual([7300, -4000]);
     expect(l.transactions()).toHaveLength(2);
-    expect(() => l.addTransfer({ fromId: cash.id, toId: cash.id, amountCents: 1, date: '2026-12-03' })).toThrow();
+    expect(() => l.saveTransfer({ fromId: cash.id, toId: cash.id, amountCents: 1, date: '2026-12-03' })).toThrow();
     const t = l.transactions()[0]!;
     expect(l.updateTransaction(t.id, { note: 'x' }).accountId).toBe(cash.id);
     expect(l.updateTransaction(t.id, { accountId: undefined }).accountId).toBeUndefined();

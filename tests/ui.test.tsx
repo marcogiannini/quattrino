@@ -55,7 +55,7 @@ describe('interfaccia (render di fumo)', () => {
 
   it('esegue l’escape del testo inserito dall’utente (nessuna iniezione HTML)', async () => {
     const { ledger, month } = await filledLedger();
-    const html = renderToString(<TransactionsScreen ledger={ledger} month={month} onMonth={() => {}} onEdit={() => {}} />);
+    const html = renderToString(<TransactionsScreen ledger={ledger} month={month} onMonth={() => {}} onEdit={() => {}} onTransfer={() => {}} />);
     expect(html).toContain('spesa &lt;b&gt;settimanale&lt;/b&gt;');
     expect(html).not.toContain('<b>settimanale</b>');
   });
@@ -64,7 +64,7 @@ describe('interfaccia (render di fumo)', () => {
     for (const filled of [true, false]) {
       const { ledger, month } = filled ? await filledLedger() : { ...(await newLedger()), month: todayISO().slice(0, 7) };
       const noop = () => {};
-      expect(renderToString(<Overview ledger={ledger} month={month} onMonth={noop} onEdit={noop} onOpenBudget={noop} onOpenTransactions={noop} />)).toContain('Panoramica');
+      expect(renderToString(<Overview ledger={ledger} month={month} onMonth={noop} onEdit={noop} onTransfer={noop} onOpenBudget={noop} onOpenTransactions={noop} />)).toContain('Panoramica');
       expect(renderToString(<StatsScreen ledger={ledger} month={month} onMonth={noop} />)).toContain('Per categoria');
       expect(renderToString(<BudgetScreen ledger={ledger} month={month} onMonth={noop} />)).toContain('Imposta un budget mensile');
       expect(renderToString(<SettingsScreen ledger={ledger} sync={noSync} section={null} onSection={noop} />)).toContain('Conti e persone');

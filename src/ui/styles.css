@@ -211,13 +211,9 @@ input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px;
 .notice .actions{display:flex;gap:8px;flex-wrap:wrap}
 .syncline{text-align:right;margin:0 0 6px}
 .syncline button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;min-height:32px;opacity:.75}
-.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:16px}
-.quick .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;text-align:left}
-.quick .btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .goal { margin-bottom: 10px; }
 .receipt-img { display: block; max-width: 100%; border-radius: 12px; margin: 8px 0; }
-.home-l section { margin-bottom: 24px; }
 
 .tutorial { text-align: center; }
 .tutorial p { margin: 10px 0; }
@@ -232,7 +228,6 @@ input[type='file']::file-selector-button { margin-right: 12px; min-height: 40px;
 .splitpart input { width: 7.5em; margin: 0; }
 
 /* Dividi il conto */
-.billopen { margin-bottom: 14px; }
 .billcount { min-width: 2.5em; text-align: center; font-size: 1.4rem; }
 .billrow { margin-bottom: 8px; }
 .billexpense { display: grid; grid-template-columns: 1fr 7em auto; gap: 8px; margin-bottom: 12px; }
@@ -296,3 +291,34 @@ label.check input { width: auto; min-height: 0; margin: 0; accent-color: var(--a
 .guide .rowbtn { min-height: 40px; }
 .guide .rowbtn:disabled { color: var(--muted); cursor: default; }
 .step { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); font-weight: 700; font-size: .9rem; }
+
+/* Panoramica e impostazioni a riquadri, trasferimenti tra i movimenti. */
+.home .card { padding: 16px; margin-bottom: 14px; }
+.home .balance { margin-top: 4px; }
+.home .bignum { font-size: clamp(3.4rem, 19vw, 5.6rem); }
+.home .flows { margin: 18px 0 0; gap: 12px 28px; }
+.home .flows dd { font-size: 1.35rem; }
+.home .meter { height: 18px; }
+.home .meter u { top: -4px; bottom: -4px; }
+.home .meter-foot { margin-bottom: 0; }
+.home .mini .meter { height: 8px; }
+.home .minis { margin: 20px 0 0; gap: 14px; }
+.home .txlist { border-top: 0; }
+.home .tx { padding-inline: 0; }
+.home .tx:last-child { border-bottom: 0; padding-bottom: 0; }
+.home .sub { margin: 14px 0 0; color: var(--muted); font-size: .95rem; }
+.home .goal:last-child { margin-bottom: 0; }
+.cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.cardhead h2 { margin: 0; }
+.cardhead button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; color: var(--muted); font-size: .95rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cardhead button:hover { color: var(--text); }
+.quickrow { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 14px; padding: 2px 20px; scrollbar-width: none; }
+.quickrow::-webkit-scrollbar { display: none; }
+.quickrow .chip { flex: none; }
+.quickrow .chip span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 900px) { .quickrow { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; } .home { gap: 28px; } }
+.grouptitle { margin: 20px 2px 8px; font-size: .95rem; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--muted); }
+.tx.transfer .name, .tx.transfer strong, .tx.transfer .dot { color: var(--muted); }
+.seg.kinds { grid-auto-columns: auto; }
+.seg.kinds button { padding: 0 8px; }
+.home .card > p:last-child { margin: 0; }

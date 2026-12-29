@@ -2,6 +2,23 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.13.0] — 2026-12-29
+
+### Aggiunto
+
+- Nuovo movimento: accanto a Uscita ed Entrata c'è «Trasferimento», per spostare soldi tra due conti.
+- I trasferimenti compaiono nell'elenco dei movimenti e tra gli ultimi della Panoramica. Si cercano, si filtrano, si modificano, si eliminano e si possono ripristinare.
+
+### Modificato
+
+- Panoramica divisa in riquadri: mese, budget, conti e scadenze, ultimi movimenti, obiettivi. «Dividi il conto» e l'inserimento rapido stanno in una riga sola.
+- Impostazioni raccolte in tre gruppi: I tuoi soldi, Dati e sicurezza, App.
+- I «giroconti» si chiamano ora «trasferimenti» e non si aggiungono più dalle Impostazioni.
+
+### Compatibilità
+
+- Il formato dei dati non cambia: i trasferimenti già registrati compaiono da soli. Restano fuori da entrate, uscite, statistiche e budget.
+
 ## [1.12.0] — 2026-12-29
 
 ### Aggiunto

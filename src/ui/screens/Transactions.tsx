@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dateLabel, dayLabel, monthRange } from '../../core/dates';
 import type { Ledger } from '../../core/ledger';
-import { PAYMENT_METHODS, type PaymentMethod, type Transaction } from '../../core/types';
+import { movements, type Movement } from '../../core/movements';
+import { PAYMENT_METHODS, type PaymentMethod, type Transaction, type Transfer } from '../../core/types';
 import { CategoryDot, Icon, MonthNav, categoryName, money, useT } from '../common';
 import { PAYMENT_ICON, paymentName } from '../pickers';
 import { personName, personOptions } from '../People';
@@ -35,6 +36,30 @@ export function TxRow({ ledger, tx, onClick }: { ledger: Ledger; tx: Transaction
   );
 }
 
+const accountName = (ledger: Ledger, id: string): string => ledger.account(id)?.name ?? '—';
+
+/** Un trasferimento tra conti: senza segno e più tenue, perché non è né una spesa né un'entrata. */
+export function TransferRow({ ledger, transfer, onClick }: { ledger: Ledger; transfer: Transfer; onClick: () => void }) {
+  const t = useT(ledger);
+  const name = `${accountName(ledger, transfer.fromId)} → ${accountName(ledger, transfer.toId)}`;
+  return (
+    <button className="tx transfer" onClick={onClick} aria-label={t('tx.rowAria', { name, kind: t('tr.name'), amount: money(ledger, transfer.amountCents) })}>
+      <span className="dot" aria-hidden="true"><Icon name="arrow-left-right" size={22} /></span>
+      <span className="grow">
+        <div className="name">{name}</div>
+        <div className="note"><span>{t('tr.name')}</span>{transfer.note && <span className="notetext">{transfer.note}</span>}</div>
+      </span>
+      <span className="num"><strong>{money(ledger, transfer.amountCents)}</strong></span>
+    </button>
+  );
+}
+
+export function MovementRow({ ledger, item, onEdit, onTransfer }: { ledger: Ledger; item: Movement; onEdit: (tx: Transaction) => void; onTransfer: (x: Transfer) => void }) {
+  return item.kind === 'tx'
+    ? <TxRow ledger={ledger} tx={item.tx} onClick={() => onEdit(item.tx)} />
+    : <TransferRow ledger={ledger} transfer={item.transfer} onClick={() => onTransfer(item.transfer)} />;
+}
+
 /** Righe mostrate alla volta: la ricerca su tutto lo storico può trovarne migliaia. */
 const PAGE = 100;
 
@@ -43,15 +68,17 @@ export function TransactionsScreen({
   month,
   onMonth,
   onEdit,
+  onTransfer,
 }: {
   ledger: Ledger;
   month: string;
   onMonth: (m: string) => void;
   onEdit: (tx: Transaction) => void;
+  onTransfer: (x: Transfer) => void;
 }) {
   const t = useT(ledger);
   const lc = ledger.settings.locale;
-  const [type, setType] = useState<'all' | 'expense' | 'income'>('all');
+  const [type, setType] = useState<'all' | 'expense' | 'income' | 'transfer'>('all');
   const [cat, setCat] = useState('all');
   const [pay, setPay] = useState<'all' | PaymentMethod | 'none'>('all');
   const [who, setWho] = useState('all');
@@ -60,12 +87,13 @@ export function TransactionsScreen({
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const all = ledger.transactions();
+  const transfers = ledger.transfers();
   const accounts = ledger.accounts();
   const needle = q.trim().toLocaleLowerCase(lc);
   const searching = needle !== '';
   const active = [type, cat, pay, who, acc].filter((x) => x !== 'all').length;
 
-  const rows = useMemo(() => {
+  const found = useMemo(() => {
     const { from, to } = monthRange(month);
     const people = ledger.personIds();
     const known = new Set(ledger.accounts().map((a) => a.id));
@@ -81,8 +109,20 @@ export function TransactionsScreen({
         (!searching || x.note.toLocaleLowerCase(lc).includes(needle) || categoryName(t, ledger.category(x.categoryId)).toLocaleLowerCase(lc).includes(needle)),
     );
   }, [all, month, type, cat, pay, who, acc, needle, searching, ledger, lc, t]);
+  // Un trasferimento non ha categoria, metodo o persona: con quei filtri non compare.
+  const moved = useMemo(() => {
+    const { from, to } = monthRange(month);
+    if ((type !== 'all' && type !== 'transfer') || cat !== 'all' || pay !== 'all' || who !== 'all' || acc === 'none') return [];
+    return transfers.filter(
+      (x) =>
+        (searching || (x.date >= from && x.date <= to)) &&
+        (acc === 'all' || x.fromId === acc || x.toId === acc) &&
+        (!searching || [x.note, accountName(ledger, x.fromId), accountName(ledger, x.toId), t('tr.name')].some((v) => v.toLocaleLowerCase(lc).includes(needle))),
+    );
+  }, [transfers, month, type, cat, pay, who, acc, needle, searching, ledger, lc, t]);
+  const rows = useMemo(() => movements(found, moved), [found, moved]);
   const groups = useMemo(() => {
-    const byDay = new Map<string, Transaction[]>();
+    const byDay = new Map<string, Movement[]>();
     for (const x of rows.slice(0, limit)) {
       const day = byDay.get(x.date);
       if (day) day.push(x);
@@ -92,7 +132,7 @@ export function TransactionsScreen({
   }, [rows, limit]);
   // Cambiando mese, ricerca o filtri si riparte dall'inizio dell'elenco.
   useEffect(() => setLimit(PAGE), [month, type, cat, pay, who, acc, needle]);
-  const sum = (kind: 'income' | 'expense') => rows.reduce((n, x) => (x.type === kind ? n + x.amountCents : n), 0);
+  const sum = (kind: 'income' | 'expense') => found.reduce((n, x) => (x.type === kind ? n + x.amountCents : n), 0);
   const income = sum('income');
   const expense = sum('expense');
   const reset = () => {
@@ -121,6 +161,7 @@ export function TransactionsScreen({
               <option value="all">{t('tx.all')}</option>
               <option value="expense">{t('common.expenses')}</option>
               <option value="income">{t('common.income')}</option>
+              {transfers.length > 0 && <option value="transfer">{t('tr.plural')}</option>}
             </select>
           </label>
           <label>
@@ -173,7 +214,7 @@ export function TransactionsScreen({
         <section className="daygroup" key={date}>
           <h3>{searching ? dateLabel(date, lc) : dayLabel(date, lc)}</h3>
           <div className="txlist">
-            {day.map((x) => <TxRow key={x.id} ledger={ledger} tx={x} onClick={() => onEdit(x)} />)}
+            {day.map((x) => <MovementRow key={x.id} ledger={ledger} item={x} onEdit={onEdit} onTransfer={onTransfer} />)}
           </div>
         </section>
       ))}

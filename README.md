@@ -32,7 +32,7 @@ Il codice è in [marcogiannini/quattrino-android](https://github.com/marcogianni
 - Entrate e uscite con categorie predefinite e personalizzate, metodo di pagamento e nota.
 - Inserimento rapido delle spese ripetute; spese ricorrenti settimanali, mensili o annuali.
 - Budget mensili, generali o per categoria.
-- Conti (contanti, banca, carta) con il loro saldo, e giroconti che non contano come spesa.
+- Conti (contanti, banca, carta) con il loro saldo, e trasferimenti tra conti, che non contano come spesa.
 - Scadenze dei prossimi 30 giorni, con quanto resta tolte le spese ricorrenti.
 - Obiettivi di risparmio, con la cifra da mettere da parte ogni mese.
 - Foto dello scontrino allegata al movimento (sui siti con accesso).

@@ -15,7 +15,7 @@ export const CORE_OTHER: Record<string, Record<'fr' | 'es' | 'de', string>> = {
   'Conto non trovato.': { fr: 'Compte introuvable.', es: 'Cuenta no encontrada.', de: 'Konto nicht gefunden.' },
   'Conto inesistente.': { fr: 'Ce compte n’existe pas.', es: 'La cuenta no existe.', de: 'Konto existiert nicht.' },
   'Scegli due conti diversi.': { fr: 'Choisissez deux comptes différents.', es: 'Elige dos cuentas distintas.', de: 'Wähle zwei verschiedene Konten.' },
-  'Giroconto non trovato.': { fr: 'Virement introuvable.', es: 'Transferencia no encontrada.', de: 'Umbuchung nicht gefunden.' },
+  'Trasferimento non trovato.': { fr: 'Transfert introuvable.', es: 'Traspaso no encontrado.', de: 'Umbuchung nicht gefunden.' },
   'Il nome dell’obiettivo deve avere da 1 a 40 caratteri.': { fr: 'Le nom de l’objectif doit comporter de 1 à 40 caractères.', es: 'El nombre del objetivo debe tener de 1 a 40 caracteres.', de: 'Der Name des Ziels muss 1 bis 40 Zeichen lang sein.' },
   'Obiettivo non trovato.': { fr: 'Objectif introuvable.', es: 'Objetivo no encontrado.', de: 'Ziel nicht gefunden.' },
   'Il budget riguarda solo le uscite.': { fr: 'Le budget ne concerne que les dépenses.', es: 'El presupuesto solo se aplica a los gastos.', de: 'Budgets gelten nur für Ausgaben.' },

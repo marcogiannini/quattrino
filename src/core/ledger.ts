@@ -103,7 +103,7 @@ export class Ledger {
       }
       if (v < SCHEMA_VERSION) {
         // 1 -> 2: tabella delle ricorrenze (vuota). 2 -> 3: metodi di pagamento (campo facoltativo)
-        // e nuove categorie predefinite. 3 -> 4: conti, giroconti e obiettivi (vuoti).
+        // e nuove categorie predefinite. 3 -> 4: conti, trasferimenti e obiettivi (vuoti).
         // 4 -> 5: persone (vuote). Nessun dato esistente cambia.
         const old = state.snapshot as unknown as Snapshot;
         state = {
@@ -320,7 +320,7 @@ export class Ledger {
     this.put('budgets', { ...old, deleted: true, updatedAt: this.clock.tick() });
   }
 
-  // ----------------------------------------------- conti, giroconti, obiettivi
+  // ----------------------------------------------- conti, trasferimenti, obiettivi
 
   accounts(): Account[] {
     return Object.values(this.state.snapshot.accounts)
@@ -355,13 +355,16 @@ export class Ledger {
       .sort((a, b) => (a.date === b.date ? (a.updatedAt < b.updatedAt ? 1 : -1) : a.date < b.date ? 1 : -1));
   }
 
-  addTransfer(input: { fromId: string; toId: string; amountCents: number; date: string; note?: string }): Transfer {
-    if (!this.account(input.fromId) || !this.account(input.toId)) throw new ValidationError('account', 'Conto inesistente.');
+  /** Con `id` modifica un trasferimento già registrato; un suo conto nel frattempo eliminato può restare com'è. */
+  saveTransfer(input: { id?: string; fromId: string; toId: string; amountCents: number; date: string; note?: string }): Transfer {
+    const old = input.id ? this.rec<Transfer>('transfers', input.id) : undefined;
+    if (input.id && (!old || old.deleted)) throw new ValidationError('not-found', 'Trasferimento non trovato.');
+    if ((!this.account(input.fromId) && input.fromId !== old?.fromId) || (!this.account(input.toId) && input.toId !== old?.toId)) throw new ValidationError('account', 'Conto inesistente.');
     if (input.fromId === input.toId) throw new ValidationError('account', 'Scegli due conti diversi.');
     if (!Number.isInteger(input.amountCents) || input.amountCents <= 0 || input.amountCents > MAX_CENTS) throw new ValidationError('amount', 'Importo non valido.');
     if (!isValidISODate(input.date)) throw new ValidationError('date', 'Data non valida.');
     return this.put('transfers', {
-      id: `tr-${newId()}`,
+      id: old?.id ?? `tr-${newId()}`,
       fromId: input.fromId,
       toId: input.toId,
       amountCents: input.amountCents,
@@ -373,8 +376,15 @@ export class Ledger {
 
   deleteTransfer(id: string): void {
     const old = this.rec<Transfer>('transfers', id);
-    if (!old || old.deleted) throw new ValidationError('not-found', 'Giroconto non trovato.');
+    if (!old || old.deleted) throw new ValidationError('not-found', 'Trasferimento non trovato.');
     this.put('transfers', { ...old, deleted: true, updatedAt: this.clock.tick() });
+  }
+
+  restoreTransfer(id: string): void {
+    const old = this.rec<Transfer>('transfers', id);
+    if (!old?.deleted) throw new ValidationError('not-found', 'Trasferimento non trovato.');
+    const { deleted: _deleted, ...rest } = old;
+    this.put('transfers', { ...rest, updatedAt: this.clock.tick() });
   }
 
   goals(): Goal[] {

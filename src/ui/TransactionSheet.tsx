@@ -4,10 +4,11 @@ import { addDays } from '../core/recurring';
 import { todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import { centsToInput, parseAmountToCents } from '../core/money';
+import { accountBalance } from '../core/planning';
 import { suggestCategory } from '../core/suggest';
-import { PAYMENT_METHODS, type PaymentMethod, type Transaction, type TxType } from '../core/types';
+import { PAYMENT_METHODS, type PaymentMethod, type Transaction, type Transfer, type TxType } from '../core/types';
 import { categoryName } from '../i18n';
-import { Icon, Sheet, errorText, useT } from './common';
+import { Icon, Sheet, errorText, money, useT } from './common';
 import { CategoryPicker, paymentName } from './pickers';
 import { PersonPicker, myPerson, personName } from './People';
 import { ReceiptField } from './Receipt';
@@ -16,23 +17,29 @@ import { AccountSelect } from './screens/Accounts';
 export function TransactionSheet({
   ledger,
   tx,
+  transfer,
   draft,
   copy,
   onDuplicate,
   onClose,
   onDeleted,
+  onOpenAccounts,
   direct,
   keepLocal,
 }: {
   ledger: Ledger;
   tx?: Transaction;
+  /** Trasferimento da modificare. */
+  transfer?: Transfer;
   /** Valori proposti per un movimento nuovo (es. la propria quota di un conto diviso). */
   draft?: { amountCents: number; note: string };
   /** Movimento di cui il nuovo è una copia, con la data di oggi. */
   copy?: Transaction;
   onDuplicate?: (tx: Transaction) => void;
   onClose: () => void;
-  onDeleted: (id: string) => void;
+  /** `undo` rimette ciò che è stato eliminato. */
+  onDeleted: (undo: () => void) => void;
+  onOpenAccounts: () => void;
   /** Sito con accesso: si possono allegare foto. */
   direct: boolean;
   keepLocal: boolean;
@@ -40,9 +47,10 @@ export function TransactionSheet({
   const t = useT(ledger);
   const src = tx ?? copy;
   const [type, setType] = useState<TxType>(src?.type ?? 'expense');
-  const [amount, setAmount] = useState(src ? centsToInput(src.amountCents) : draft ? centsToInput(draft.amountCents) : '');
-  const [date, setDate] = useState(tx?.date ?? todayISO());
-  const [note, setNote] = useState(src?.note ?? draft?.note ?? '');
+  const [moving, setMoving] = useState(!!transfer);
+  const [amount, setAmount] = useState(src || transfer ? centsToInput((src ?? transfer)!.amountCents) : draft ? centsToInput(draft.amountCents) : '');
+  const [date, setDate] = useState((tx ?? transfer)?.date ?? todayISO());
+  const [note, setNote] = useState((src ?? transfer)?.note ?? draft?.note ?? '');
   // Per un movimento nuovo si propone l'ultimo metodo usato: di solito si paga sempre allo stesso modo.
   const [payment, setPayment] = useState<PaymentMethod | undefined>(src ? src.payment : ledger.transactions()[0]?.payment);
   const [error, setError] = useState('');
@@ -89,11 +97,36 @@ export function TransactionSheet({
   const total = parseAmountToCents(amount) ?? 0;
   const rest = total - parts.reduce((sum, p) => sum + (parseAmountToCents(p.amount) ?? 0), 0);
 
+  const accounts = ledger.accounts();
+  const [fromId, setFromId] = useState(transfer?.fromId ?? accounts[0]?.id ?? '');
+  const [toId, setToId] = useState(transfer?.toId ?? accounts[1]?.id ?? '');
+  // Scegliendo due volte lo stesso conto i due si scambiano.
+  const pickFrom = (id: string) => {
+    if (id === toId) setToId(fromId);
+    setFromId(id);
+  };
+  const pickTo = (id: string) => {
+    if (id === fromId) setFromId(toId);
+    setToId(id);
+  };
+  const needAccounts = moving && !transfer && accounts.length < 2;
+  const accountOptions = (current: string) => (
+    <>
+      {!ledger.account(current) && <option value={current}>—</option>}
+      {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} · {money(ledger, accountBalance(a, ledger.transactions(), ledger.transfers(), todayISO()))}</option>)}
+    </>
+  );
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (needAccounts) return;
     const cents = parseAmountToCents(amount);
     if (cents === null) return setError(t('sheet.amountInvalid'));
     try {
+      if (moving) {
+        ledger.saveTransfer({ ...(transfer ? { id: transfer.id } : {}), fromId, toId, amountCents: cents, date, note });
+        return onClose();
+      }
       const data = { type, amountCents: cents, categoryId: effectiveCategory, date, note, payment, accountId: accountId || undefined, receiptId, personId: personId || undefined };
       if (tx) ledger.updateTransaction(tx.id, data);
       else if (parts.length) {
@@ -108,13 +141,24 @@ export function TransactionSheet({
   };
 
   return (
-    <Sheet title={tx ? t('sheet.edit') : t('sheet.new')} onClose={onClose}>
+    <Sheet title={transfer ? t('tr.edit') : tx ? t('sheet.edit') : t('sheet.new')} onClose={onClose}>
       <form onSubmit={submit} noValidate>
         {tx?.recurringId && <p className="muted small withicon"><Icon name="refresh-cw" size={14} /> {t('sheet.fromRecurring')}</p>}
-        <div className="seg" role="group" aria-label={t('sheet.kind')}>
-          <button type="button" aria-pressed={type === 'expense'} onClick={() => setType('expense')}>{t('common.expenseSingle')}</button>
-          <button type="button" aria-pressed={type === 'income'} onClick={() => setType('income')}>{t('common.incomeSingle')}</button>
-        </div>
+        {!transfer && (
+          <div className="seg kinds" role="group" aria-label={t('sheet.kind')}>
+            {(['expense', 'income'] as const).map((k) => (
+              <button key={k} type="button" aria-pressed={!moving && type === k} onClick={() => { setMoving(false); setType(k); setError(''); }}>{t(k === 'expense' ? 'common.expenseSingle' : 'common.incomeSingle')}</button>
+            ))}
+            {!src && !draft && <button type="button" aria-pressed={moving} onClick={() => { setMoving(true); setError(''); }}>{t('tr.name')}</button>}
+          </div>
+        )}
+        {needAccounts ? (
+          <div className="field">
+            <p>{t('tr.need')}</p>
+            <button type="button" className="btn primary" onClick={onOpenAccounts}>{t('tr.create')}</button>
+          </div>
+        ) : (
+        <>
         <label className="amount">
           {t('sheet.amount', { currency: ledger.settings.currency })}
           <input inputMode="decimal" autoFocus placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={error ? true : undefined} />
@@ -124,6 +168,13 @@ export function TransactionSheet({
           <button type="button" className="chip" aria-pressed={date === todayISO()} onClick={() => setDate(todayISO())}>{t('sheet.today')}</button>
           <button type="button" className="chip" aria-pressed={date === addDays(todayISO(), -1)} onClick={() => setDate(addDays(todayISO(), -1))}>{t('sheet.yesterday')}</button>
         </div>
+        {moving ? (
+          <div>
+            <label>{t('ac.from')}<select value={fromId} onChange={(e) => pickFrom(e.target.value)}>{accountOptions(fromId)}</select></label>
+            <label>{t('ac.to')}<select value={toId} onChange={(e) => pickTo(e.target.value)}>{accountOptions(toId)}</select></label>
+          </div>
+        ) : (
+        <>
         <CategoryPicker
           options={options}
           value={effectiveCategory}
@@ -166,22 +217,32 @@ export function TransactionSheet({
           <AccountSelect ledger={ledger} value={accountId} onChange={setAccountId} />
         </div>
         <PersonPicker ledger={ledger} type={type} value={personId} onChange={setPersonId} />
+        </>
+        )}
         <label>
           {t('sheet.note')}
           <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        {suggested && <p className="muted small" role="status">{t('sheet.suggested', { name: nameOf(suggested) })}</p>}
-        {direct && <ReceiptField ledger={ledger} id={receiptId} keepLocal={keepLocal} onChange={setReceiptId} onBusy={setUploading} />}
+        {moving && <p className="muted small">{t('tr.help')}</p>}
+        {!moving && suggested && <p className="muted small" role="status">{t('sheet.suggested', { name: nameOf(suggested) })}</p>}
+        {!moving && direct && <ReceiptField ledger={ledger} id={receiptId} keepLocal={keepLocal} onChange={setReceiptId} onBusy={setUploading} />}
         {tx && onDuplicate && <button type="button" className="btn" onClick={() => onDuplicate(tx)}>{t('sheet.duplicate')}</button>}
+        </>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">
-          {tx ? (
+          {tx || transfer ? (
             <button
               type="button"
               className="btn danger"
               onClick={() => {
-                ledger.deleteTransaction(tx.id);
-                onDeleted(tx.id);
+                if (transfer) {
+                  ledger.deleteTransfer(transfer.id);
+                  onDeleted(() => ledger.restoreTransfer(transfer.id));
+                } else if (tx) {
+                  ledger.deleteTransaction(tx.id);
+                  onDeleted(() => ledger.restoreTransaction(tx.id));
+                }
                 onClose();
               }}
             >
@@ -192,7 +253,7 @@ export function TransactionSheet({
           )}
           <div className="row">
             <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button type="submit" className="btn primary" disabled={uploading}>{t('common.save')}</button>
+            <button type="submit" className="btn primary" disabled={uploading || needAccounts}>{t('common.save')}</button>
           </div>
         </div>
       </form>
