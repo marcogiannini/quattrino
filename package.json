@@ -16,12 +16,12 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "fflate": "^0.8.4",
     "onnxruntime-web": "1.22.0",
-    "react": "^18.3.1",
+    "react": "^19.3.1",
     "react-dom": "^18.3.1",
     "read-excel-file": "^9.3.20"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "fake-indexeddb": "^6.0.0",
