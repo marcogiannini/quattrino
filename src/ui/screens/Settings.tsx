@@ -6,7 +6,7 @@ import { BackupError, exportBackup, readBackup } from '../../core/backup';
 import type { Ledger } from '../../core/ledger';
 import type { CategoryKind } from '../../core/types';
 import { LANGUAGES, langOf } from '../../i18n';
-import { CategoryIcon, Icon, categoryName, errorText, useT } from '../common';
+import { CategoryIcon, Icon, categoryName, errorText, useT, FileButton } from '../common';
 import type { Key } from '../../i18n';
 import type { IconName } from '../icons';
 import { ImportPanel } from './ImportPanel';
@@ -16,6 +16,7 @@ import { confirmAction, saveFile } from '../files';
 import { AccountsPanel } from './Accounts';
 import { HistoryPanel } from './History';
 import { DuplicatesPanel } from './Duplicates';
+import { ScanPanel } from '../Scan';
 import type { SyncProvider, SyncUi } from '../useSync';
 import { getTheme, setTheme, type Theme } from '../theme';
 import type { SecureStorage } from '../../storage/secureStorage';
@@ -82,7 +83,7 @@ function Categories({ ledger }: { ledger: Ledger }) {
       </details>
       <form onSubmit={add} style={{ marginTop: 12 }} noValidate>
         <h3>{t('se.newCategory')}</h3>
-        <div className="row wrap">
+        <div className="row wrap newcat">
           <div style={{ width: 64 }}><input aria-label={t('se.icon')} value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={8} /></div>
           <div className="grow"><input aria-label={t('se.categoryName')} placeholder={t('se.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></div>
           <select aria-label={t('se.kindLabel')} style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as CategoryKind)}>
@@ -324,10 +325,7 @@ function BackupPanel({ ledger }: { ledger: Ledger }) {
         </select>
       </label>
       <button className="btn" style={{ marginBottom: 14 }} onClick={() => void doTransactions()}>{t('bk.exportTx')}</button>
-      <label>
-        {t('bk.file')}
-        <input ref={file} type="file" accept=".quattrino,.json,application/json" />
-      </label>
+      <FileButton ref={file} label={t('bk.file')} accept=".quattrino,.json,application/json" showName />
       <div className="seg" role="group" aria-label={t('bk.mode')}>
         <button aria-pressed={mode === 'merge'} onClick={() => setMode('merge')}>{t('bk.merge')}</button>
         <button aria-pressed={mode === 'replace'} onClick={() => setMode('replace')}>{t('bk.replace')}</button>
@@ -572,14 +570,14 @@ export function SettingsScreen({ ledger, sync, secure, onTutorial, section, onSe
   return (
     <>
       <div className="row backrow">
-        <button className="iconbtn" aria-label={t('common.back')} onClick={() => onSection(null)}><Icon name="chevron-left" size={20} /></button>
+        <button className="iconbtn plain" aria-label={t('common.back')} onClick={() => onSection(null)}><Icon name="chevron-left" size={20} /></button>
         <h1>{t(`se.s.${section}`)}</h1>
       </div>
       {section === 'general' && <GeneralPanel ledger={ledger} />}
       {section === 'accounts' && <><AccountsPanel ledger={ledger} /><PeoplePanel ledger={ledger} /></>}
       {section === 'categories' && <><RecurringPanel ledger={ledger} /><Categories ledger={ledger} /></>}
       {section === 'sync' && <><SyncPanel ledger={ledger} sync={sync} /><HistoryPanel ledger={ledger} sync={sync} /><AccountPanel ledger={ledger} sync={sync} /></>}
-      {section === 'data' && <><BackupPanel ledger={ledger} /><ImportPanel ledger={ledger} /><DuplicatesPanel ledger={ledger} /></>}
+      {section === 'data' && <><BackupPanel ledger={ledger} /><ImportPanel ledger={ledger} /><DuplicatesPanel ledger={ledger} /><ScanPanel ledger={ledger} /></>}
       {section === 'security' && secure && <SecurityPanel ledger={ledger} secure={secure} sync={sync} />}
       {section === 'about' && <AboutPanel ledger={ledger} onTutorial={onTutorial} />}
     </>

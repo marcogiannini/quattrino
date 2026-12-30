@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { monthRange, todayISO } from '../../core/dates';
 import { myPerson } from '../People';
 import type { Ledger } from '../../core/ledger';
@@ -78,7 +78,7 @@ export function Overview({
         <MonthNav month={month} onChange={onMonth} locale={ledger.settings.locale} />
         <section className="card balance" aria-label={t('ov.balance')}>
           <div className="cap">{t('ov.balance')}</div>
-          <div className="bignum num">{bal.main}<small>{bal.rest}</small></div>
+          <div className="bignum num" style={{ '--fit': bal.main.length * 0.5 + bal.rest.length * 0.24 + 0.4 } as CSSProperties}>{bal.main}<small>{bal.rest}</small></div>
           <dl className="flows">
             <div><dt>{t('common.income')}</dt><dd className="num">+{money(ledger, tot.incomeCents)}</dd></div>
             <div><dt>{t('common.expenses')}</dt><dd className="num">−{money(ledger, tot.expenseCents)}</dd></div>
@@ -90,8 +90,8 @@ export function Overview({
                 const label = f.note || categoryName(t, ledger.category(f.categoryId));
                 return (
                   <button key={`${f.categoryId}|${f.amountCents}|${f.note}|${f.payment ?? ''}|${f.accountId ?? ''}`} className="chip" onClick={() => quickAdd(f)}>
-                    <span>{label}</span>
-                    <strong className="num">{money(ledger, f.amountCents)}</strong>
+                    <span className="what">{label}</span>
+                    <span className="num">{money(ledger, f.amountCents)}</span>
                   </button>
                 );
               })}

@@ -1,6 +1,7 @@
 /* Service worker minimale: l'app resta apribile offline dopo la prima visita.
  * Strategia "rete prima, cache come ripiego" solo per le risorse della propria origine:
- * le chiamate verso Google (altra origine) non vengono mai intercettate né messe in cache. */
+ * le chiamate verso Google (altra origine) non vengono mai intercettate né messe in cache.
+ * Il modello per leggere gli scontrini sta in una cache sua (src/scan/model.ts), che qui non si tocca. */
 const CACHE = 'quattrino-shell-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -9,7 +10,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !k.startsWith('quattrino-scan-')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

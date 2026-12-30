@@ -4,21 +4,19 @@
 
 App per le spese personali. Funziona nel browser (installabile sulla schermata Home) e si può ospitare gratis su Cloudflare Pages, con accesso tramite email e password e gli stessi dati su ogni telefono e computer.
 
-Versione attuale: **1.5.0** · [Novità](CHANGELOG.md)
+Versione attuale: **1.14.0** · [Novità](CHANGELOG.md)
 
 L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
 
 <p>
-<img src="docs/img/accesso.png" alt="Accesso" width="240"> <img src="docs/img/panoramica.png" alt="Panoramica" width="240"> <img src="docs/img/movimenti.png" alt="Movimenti" width="240"> <img src="docs/img/statistiche.png" alt="Statistiche" width="240">
+<img src="docs/img/accesso.png" alt="Accesso" width="240"> <img src="docs/img/panoramica.png" alt="Panoramica" width="240"> <img src="docs/img/movimenti.png" alt="Movimenti" width="240"> <img src="docs/img/statistiche.png" alt="Statistiche" width="240"> <img src="docs/img/scontrino.png" alt="Lettura di uno scontrino" width="240">
 </p>
 
-*Accesso, panoramica, movimenti e statistiche, con dati inventati.*
+*Accesso, panoramica, movimenti, statistiche e lettura di uno scontrino, con dati inventati.*
 
 ## Quattrino per Android
 
 È la versione di Quattrino come **app nativa per Android**: stesse funzioni e stesso aspetto della web app, nelle stesse cinque lingue. Funziona senza account e tiene i dati sul telefono; se vuoi, li sincronizza con la web app installata sul tuo server. La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti.
-
-Dalla versione 0.14.0 l'app Android ha una funzione **sperimentale** in più: legge gli scontrini da una foto e compila importo, data, pagamento e negozio. La lettura avviene sul telefono, senza inviare la foto a nessuno. Per ora nella web app non c'è.
 
 **Dove scaricarla:** sul Google Play Store, per ora in **prova chiusa**, riservata a chi è nell’elenco dei tester.
 
@@ -38,6 +36,7 @@ Il codice è in [marcogiannini/quattrino-android](https://github.com/marcogianni
 - Scadenze dei prossimi 30 giorni, con quanto resta tolte le spese ricorrenti.
 - Obiettivi di risparmio, con la cifra da mettere da parte ogni mese.
 - Foto dello scontrino allegata al movimento (sui siti con accesso).
+- **Sperimentale:** lettura dello scontrino da una foto, che compila importo, data, pagamento e negozio ([come funziona](#lettura-degli-scontrini-sperimentale)).
 - Scorciatoia "Nuova spesa" tenendo premuta l'icona dell'app, sui sistemi che la supportano (Android; di norma non iPhone).
 - Copie giornaliere sul server, da ripristinare in caso di errore.
 - Categoria suggerita dalla nota, spese divise su più categorie, esportazione in Excel.
@@ -66,8 +65,19 @@ Con l'accesso al sito attivo non c'è nulla da configurare: dopo il login i dati
 ### Copie giornaliere
 Prima della prima modifica di ogni giorno il server mette da parte la versione precedente del file di ciascun dispositivo, per 30 giorni. Da Impostazioni si ripristina una copia (e il ripristino si può annullare finché l'app resta aperta). Il ripristino vale per tutti i dispositivi. Le date sono in ora UTC.
 
-### Scontrini
+### Foto degli scontrini
 Le foto vengono ridotte a JPEG (al massimo 600 KB) e salvate sul server a parte, fino a 5000. Senza rete restano sul dispositivo e partono dopo. **Non sono incluse nei backup su file né nel CSV**, e togliere una foto da un movimento non la cancella dal server (serve ai ripristini).
+
+### Lettura degli scontrini (sperimentale)
+In un nuovo movimento, «Leggi scontrino» compila importo, data, pagamento, negozio e categoria da una foto. **Controlla sempre i dati prima di salvare.**
+
+- **È facoltativa.** La prima volta l'app chiede se scaricare il modello: circa 35 MB, una volta sola, da GitHub. Senza, tutto il resto funziona come prima. Si elimina da Impostazioni → Dati.
+- **La foto si legge nel browser**, anche senza rete, e non va a servizi di lettura. Sui siti con accesso viene poi salvata come allegato del movimento, sul proprio server. Le scritte lette non si conservano.
+- **Tempi:** da 4 a 9 secondi a foto con Chrome su un computer. Su telefoni e tablet non è ancora stata misurata, e su quelli meno recenti può volerci di più.
+- **Risultati:** in una prova su 14 foto, 13 leggibili, il totale era giusto in tutte e 13. Sono poche: scontrini sbiaditi, stropicciati o molto lunghi possono dare errori.
+- È pensata per gli scontrini italiani e le ricevute dei POS.
+
+Usa il modello [PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) con [ONNX Runtime Web](https://onnxruntime.ai), lo stesso modello dell'app Android.
 
 ### Accesso
 - Email e password; la password è conservata solo come hash PBKDF2-SHA256.

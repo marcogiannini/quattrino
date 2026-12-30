@@ -8,7 +8,7 @@ import { withAccountNotes } from '../../core/qifImport';
 import { XlsxError } from '../../core/xlsxImport';
 import type { Ledger } from '../../core/ledger';
 import { builtinAliases } from '../../i18n';
-import { categoryName, errorText, money, useT } from '../common';
+import { categoryName, errorText, money, useT, FileButton } from '../common';
 import { confirmAction } from '../files';
 import { readLastImport, writeLastImport } from '../lastImport';
 
@@ -169,10 +169,7 @@ export function ImportPanel({ ledger }: { ledger: Ledger }) {
     <div className="card">
       <h2>{t('im.title')}</h2>
       <p className="muted small">{t('im.help')} {t('im.multi')}</p>
-      <label>
-        {t('im.file')}
-        <input ref={input} type="file" multiple accept=".csv,.txt,.xlsx,.xls,.ods,.odt,.qif,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.text" onChange={() => void analyze()} />
-      </label>
+      <FileButton ref={input} label={t('im.file')} multiple accept=".csv,.txt,.xlsx,.xls,.ods,.odt,.qif,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.text" onChange={() => void analyze()} />
       {failed.map((x) => <p key={x} className="error" role="status">{x}</p>)}
       {files.map((f, i) => (
         <FileOptions

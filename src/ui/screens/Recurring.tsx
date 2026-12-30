@@ -5,7 +5,7 @@ import type { Ledger } from '../../core/ledger';
 import { centsToInput, parseAmountToCents } from '../../core/money';
 import { nextOccurrence, occurrenceDates } from '../../core/recurring';
 import type { Frequency, PaymentMethod, RecurringRule, TxType } from '../../core/types';
-import { CategoryDot, Sheet, categoryName, errorText, money, useT } from '../common';
+import { CategoryDot, Sheet, categoryName, errorText, money, useT, CategoryIcon } from '../common';
 import { CategoryPicker, PaymentPicker, paymentName } from '../pickers';
 import { PersonPicker, myPerson, personName } from '../People';
 import { AccountSelect } from './Accounts';
@@ -131,26 +131,24 @@ export function RecurringPanel({ ledger }: { ledger: Ledger }) {
       {rules.length === 0 ? (
         <p className="muted small">{t('rc.empty')}</p>
       ) : (
-        <ul className="list">
+        <ul className="list rules">
           {rules.map((r) => {
             const next = nextOccurrence(r, today);
             return (
               <li key={r.id}>
-                <CategoryDot category={ledger.category(r.categoryId)} />
-                <span className="grow">
-                  {categoryName(t, ledger.category(r.categoryId))}
-                  <span className="muted small">
-                    {' '}· {t(`rc.f.${r.frequency}`)} · {next ? t('rc.next', { date: dateLabel(next, lc) }) : t('rc.ended')}
-                    {r.endDate && next ? ` · ${t('rc.until', { date: dateLabel(r.endDate, lc) })}` : ''}
-                    {r.payment ? ` · ${paymentName(t, r.payment)}` : ''}
-                    {personName(ledger, t, r.personId) ? ` · ${personName(ledger, t, r.personId)}` : ''}
-                    {r.note ? ` · ${r.note}` : ''}
-                  </span>
-                </span>
-                <span className={`num ${r.type === 'income' ? 'inc' : 'exp'}`}>
-                  <strong>{r.type === 'income' ? '+' : '−'}{money(ledger, r.amountCents)}</strong>
-                </span>
-                <button className="btn" onClick={() => setSheet({ rule: r })}>{t('common.edit')}</button>
+                <div className="line">
+                  <CategoryIcon category={ledger.category(r.categoryId)} size={18} />
+                  <strong className="grow">{categoryName(t, ledger.category(r.categoryId))}</strong>
+                  <strong className={`num ${r.type === 'income' ? 'inc' : 'exp'}`}>{r.type === 'income' ? '+' : '−'}{money(ledger, r.amountCents)}</strong>
+                </div>
+                <p className="muted small">
+                  {t(`rc.f.${r.frequency}`)} · {next ? t('rc.next', { date: dateLabel(next, lc) }) : t('rc.ended')}
+                  {r.endDate && next ? ` · ${t('rc.until', { date: dateLabel(r.endDate, lc) })}` : ''}
+                  {r.payment ? ` · ${paymentName(t, r.payment)}` : ''}
+                  {personName(ledger, t, r.personId) ? ` · ${personName(ledger, t, r.personId)}` : ''}
+                  {r.note ? ` · ${r.note}` : ''}
+                </p>
+                <button className="btn sm" onClick={() => setSheet({ rule: r })}>{t('common.edit')}</button>
               </li>
             );
           })}

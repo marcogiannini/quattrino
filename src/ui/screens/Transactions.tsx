@@ -4,7 +4,7 @@ import type { Ledger } from '../../core/ledger';
 import { movements, type Movement } from '../../core/movements';
 import { PAYMENT_METHODS, type PaymentMethod, type Transaction, type Transfer } from '../../core/types';
 import { CategoryDot, Icon, MonthNav, categoryName, money, useT } from '../common';
-import { PAYMENT_ICON, paymentName } from '../pickers';
+import { paymentName } from '../pickers';
 import { personName, personOptions } from '../People';
 
 export function TxRow({ ledger, tx, onClick }: { ledger: Ledger; tx: Transaction; onClick: () => void }) {
@@ -19,11 +19,7 @@ export function TxRow({ ledger, tx, onClick }: { ledger: Ledger; tx: Transaction
       <span className="grow">
         <div className="name">{name}{tx.recurringId && <span className="muted small" title={t('tx.recurringBadge')} aria-label={t('tx.recurringBadge')}> <Icon name="refresh-cw" size={13} /></span>}</div>
         {(tx.note || tx.payment || who) && (
-          <div className="note">
-            {who && <span className="pay"><Icon name="users" size={14} />{who}</span>}
-            {tx.payment && <span className="pay"><Icon name={PAYMENT_ICON[tx.payment]} size={14} />{paymentName(t, tx.payment)}</span>}
-            {tx.note && <span className="notetext">{tx.note}</span>}
-          </div>
+          <div className="note">{[who, tx.payment && paymentName(t, tx.payment), tx.note].filter(Boolean).join(' · ')}</div>
         )}
       </span>
       <span className={`num ${tx.type === 'income' ? 'inc' : 'exp'}`}>
@@ -47,7 +43,7 @@ export function TransferRow({ ledger, transfer, onClick }: { ledger: Ledger; tra
       <span className="dot" aria-hidden="true"><Icon name="arrow-left-right" size={22} /></span>
       <span className="grow">
         <div className="name">{name}</div>
-        <div className="note"><span>{t('tr.name')}</span>{transfer.note && <span className="notetext">{transfer.note}</span>}</div>
+        <div className="note">{[t('tr.name'), transfer.note].filter(Boolean).join(' · ')}</div>
       </span>
       <span className="num"><strong>{money(ledger, transfer.amountCents)}</strong></span>
     </button>

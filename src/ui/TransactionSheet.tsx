@@ -1,18 +1,25 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEFAULT_CATEGORIES } from '../core/defaults';
 import { addDays } from '../core/recurring';
 import { todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import { centsToInput, parseAmountToCents } from '../core/money';
 import { accountBalance } from '../core/planning';
+import { guessCategory } from '../core/categoryGuess';
 import { suggestCategory } from '../core/suggest';
 import { PAYMENT_METHODS, type PaymentMethod, type Transaction, type Transfer, type TxType } from '../core/types';
-import { categoryName } from '../i18n';
+import { builtinAliases, categoryName } from '../i18n';
+import type { Receipt } from '../scan/parse';
+import { scanSupported } from '../scan/scanner';
 import { Icon, Sheet, errorText, money, useT } from './common';
 import { CategoryPicker, paymentName } from './pickers';
 import { PersonPicker, myPerson, personName } from './People';
 import { ReceiptField } from './Receipt';
+import { ScanField, shopName } from './Scan';
 import { AccountSelect } from './screens/Accounts';
+
+/** I metodi che uno scontrino chiama "pagamento elettronico". */
+const CARDS: readonly (PaymentMethod | undefined)[] = ['debit', 'credit', 'wallet'];
 
 export function TransactionSheet({
   ledger,
@@ -80,10 +87,17 @@ export function TransactionSheet({
   const [categoryId, setCategoryId] = useState(src?.categoryId ?? options[0]?.id ?? '');
   // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
   const [picked, setPicked] = useState(!!src);
-  const suggested = useMemo(
-    () => (picked ? undefined : suggestCategory(note, type, ledger.transactions(), new Set(options.map((c) => c.id)))),
-    [picked, note, type, ledger, options],
-  );
+  // Ciò che si è ricavato dallo scontrino, per dire che cosa controllare.
+  const [scanned, setScanned] = useState<Receipt | null>(null);
+  const suggested = useMemo(() => {
+    if (picked) return undefined;
+    const ids = new Set(options.map((c) => c.id));
+    const known = suggestCategory(note, type, ledger.transactions(), ids);
+    if (known || !scanned?.shop || type !== 'expense') return known;
+    // Un negozio mai visto: si prova con le parole del nome ("Bar…", "Farmacia…").
+    const guess = guessCategory(note, 'expense', options, builtinAliases());
+    return guess && ids.has(guess) ? guess : undefined;
+  }, [picked, note, type, ledger, options, scanned]);
   const effectiveCategory = suggested ?? (options.some((c) => c.id === categoryId) ? categoryId : (options[0]?.id ?? ''));
   const nameOf = (id: string) => {
     const c = ledger.category(id);
@@ -96,6 +110,26 @@ export function TransactionSheet({
   const otherCategory = () => options.find((c) => c.id !== effectiveCategory && !parts.some((p) => p.categoryId === c.id))?.id ?? effectiveCategory;
   const total = parseAmountToCents(amount) ?? 0;
   const rest = total - parts.reduce((sum, p) => sum + (parseAmountToCents(p.amount) ?? 0), 0);
+
+  // Ciò che si scrive a mano mentre la lettura è in corso non viene sostituito.
+  const fields = useRef({ amount, date, note, payment });
+  fields.current = { amount, date, note, payment };
+  const before = useRef(fields.current);
+  const applyReceipt = (r: Receipt) => {
+    const now = fields.current;
+    const old = before.current;
+    setScanned(r);
+    if (r.total !== null && now.amount === old.amount) setAmount(centsToInput(r.total));
+    if (r.date && now.date === old.date) setDate(r.date);
+    if (r.shop && now.note === old.note && !now.note.trim()) setNote(shopName(r.shop, ledger.settings.locale));
+    if (r.pay && now.payment === old.payment) {
+      if (r.pay === 'cash') setPayment('cash');
+      // Lo scontrino non dice quale carta: si tiene l'ultima usata.
+      else if (!CARDS.includes(now.payment)) setPayment(ledger.transactions().find((x) => CARDS.includes(x.payment))?.payment ?? 'debit');
+    }
+  };
+  // Scontrino e ricevuta del POS dello stesso acquisto: si avvisa, non si blocca.
+  const twin = scanned && !moving && type === 'expense' ? ledger.transactions().find((x) => x.type === 'expense' && x.date === date && x.amountCents === parseAmountToCents(amount)) : undefined;
 
   const accounts = ledger.accounts();
   const [fromId, setFromId] = useState(transfer?.fromId ?? accounts[0]?.id ?? '');
@@ -159,10 +193,40 @@ export function TransactionSheet({
           </div>
         ) : (
         <>
+        {!src && !draft && !moving && type === 'expense' && scanSupported() && (
+          <ScanField
+            ledger={ledger}
+            keepLocal={keepLocal}
+            onStart={() => {
+              before.current = fields.current;
+              setScanned(null);
+            }}
+            onPhoto={direct ? setReceiptId : undefined}
+            onBusy={setUploading}
+            onResult={applyReceipt}
+          />
+        )}
+        {scanned && type === 'expense' && !moving && (
+          <div className="field scanned" role="status">
+            <p className={scanned.sure ? '' : 'error'}>{t(scanned.refused ? 'sc.refused' : scanned.total === null ? 'sc.noTotal' : scanned.sure ? 'sc.done' : 'sc.check')}</p>
+            {!scanned.date && <p className="muted small">{t('sc.noDate')}</p>}
+            {!scanned.sure && scanned.candidates.length > 1 && (
+              <>
+                <p className="muted small">{t('sc.pick')}</p>
+                <div className="chips">
+                  {scanned.candidates.map((c) => (
+                    <button key={c} type="button" className="chip" aria-pressed={parseAmountToCents(amount) === c} onClick={() => setAmount(centsToInput(c))}>{money(ledger, c)}</button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <label className="amount">
           {t('sheet.amount', { currency: ledger.settings.currency })}
           <input inputMode="decimal" autoFocus placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={error ? true : undefined} />
         </label>
+        <span className="field-label">{t('sheet.date')}</span>
         <div className="row daterow">
           <input type="date" aria-label={t('sheet.date')} value={date} onChange={(e) => setDate(e.target.value)} />
           <button type="button" className="chip" aria-pressed={date === todayISO()} onClick={() => setDate(todayISO())}>{t('sheet.today')}</button>
@@ -229,6 +293,7 @@ export function TransactionSheet({
         {tx && onDuplicate && <button type="button" className="btn" onClick={() => onDuplicate(tx)}>{t('sheet.duplicate')}</button>}
         </>
         )}
+        {twin && <p className="error" role="status">{t('sc.twice', { amount: money(ledger, twin.amountCents), name: twin.note || nameOf(twin.categoryId) })}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">
           {tx || transfer ? (

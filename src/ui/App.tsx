@@ -193,14 +193,17 @@ export function App({ ledger, secure }: { ledger: Ledger; secure?: SecureStorage
         ))}
       </nav>
 
-      {tutorial && !sheet && <Tutorial ledger={ledger} onClose={() => setTutorial(false)} />}
+      {tutorial && !sheet && <Tutorial ledger={ledger} onClose={() => { setTutorial(false); setNews([]); }} />}
 
-      {news && !tutorial && !sheet && !bill && (
+      {news[0] && !tutorial && !sheet && !bill && (
         <News
+          key={news[0]}
           ledger={ledger}
-          onClose={() => setNews(false)}
+          news={news[0]}
+          onClose={() => setNews(news.slice(1))}
           onOpen={() => {
-            setNews(false);
+            setNews(news.slice(1));
+            if (news[0] === 'scan') return setSheet({});
             openSettings('accounts');
             setTimeout(() => document.getElementById('people')?.scrollIntoView({ block: 'start' }), 50);
           }}

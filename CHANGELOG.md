@@ -2,6 +2,30 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.14.0] — 2026-12-30
+
+### Aggiunto
+
+- **Sperimentale:** «Leggi scontrino» in un nuovo movimento, come nell'app Android. Da una foto compila importo, data, pagamento, negozio e categoria, e avvisa se la spesa c'è già. I dati vanno controllati prima di salvare.
+- La lettura avviene nel browser: la foto non va a servizi di lettura. Sui siti con accesso viene allegata al movimento, come le altre foto.
+- Il modello (circa 35 MB con il motore) è facoltativo e si scarica da GitHub solo dopo la conferma. Si elimina da Impostazioni → Dati.
+- Una scheda nella presentazione iniziale; chi usa già l'app la vede una volta sola.
+
+### Modificato
+
+- Grafica allineata all'app Android: caratteri, spaziature, pulsanti, elenchi, categorie, budget, ricorrenze e filtri.
+- Statistiche: entrate in arancione e uscite in bianco (nero nel tema chiaro), come su Android. Prima i colori del grafico erano invertiti.
+- Il punto delle migliaia compare anche sotto diecimila: 1.850,00 €.
+- Per scegliere un file c'è un pulsante nella lingua dell'app, al posto del campo del browser.
+
+### Corretto
+
+- Su telefono, il campo del nome di una nuova categoria era troppo stretto per scriverci.
+
+### Compatibilità
+
+- Il formato dei dati non cambia.
+
 ## [1.13.0] — 2026-12-29
 
 ### Aggiunto

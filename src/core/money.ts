@@ -54,7 +54,8 @@ export function parseFileAmountToCents(input: string): number | null {
 }
 
 export function formatCents(cents: number, currency = 'EUR', locale = 'it-IT'): string {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100);
+  // Il punto delle migliaia anche sotto diecimila, che in italiano e spagnolo di norma non si mette: come nell'app Android.
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, useGrouping: 'always' as unknown as boolean }).format(cents / 100);
 }
 
 /** Testo per un campo di input (senza simbolo di valuta): 1250 -> "12,50". */

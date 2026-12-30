@@ -59,3 +59,11 @@ Licenza: SIL Open Font License 1.1 (https://openfontlicense.org). Il carattere Ã
 
 Pacchetto `read-excel-file` (catamphetamine), licenza MIT, con le sue dipendenze `fflate` (MIT), `saxen` (MIT), `unzipper-esm` (MIT) e `worker-f`. Usato solo per leggere i file Excel nel browser.
 `fflate` serve anche a leggere e scrivere i file OpenDocument (.ods, .odt).
+
+## ONNX Runtime Web (lettura degli scontrini)
+
+Pacchetto `onnxruntime-web` (Microsoft), licenza MIT, con le sue dipendenze. Esegue il modello nel browser; si carica solo se si usa la lettura degli scontrini.
+
+## PP-OCRv6 (modello per la lettura degli scontrini)
+
+Modelli di PaddleOCR (PaddlePaddle), licenza Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Non sono inclusi nell'app: si scaricano dal ramo `modelli` di https://github.com/marcogiannini/quattrino-android, su richiesta.

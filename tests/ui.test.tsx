@@ -48,7 +48,7 @@ describe('interfaccia (render di fumo)', () => {
     const html = renderToString(<App ledger={ledger} />);
     expect(html).toContain('Panoramica');
     expect(html).toContain('Aggiungi movimento');
-    expect(html).toMatch(/2100,00\s*€/); // it-IT non raggruppa i numeri a 4 cifre
+    expect(html).toMatch(/2\.100,00\s*€/);
     expect(html).toMatch(/623,45\s*€/); // uscite del mese
     expect(html).toContain('Superato'); // budget alimentari 100€ < 123,45€
   });

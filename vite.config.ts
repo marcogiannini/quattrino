@@ -16,6 +16,7 @@ export default defineConfig({
     },
   ],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
   test: {
     environment: 'node',

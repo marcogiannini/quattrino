@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Ledger } from '../core/ledger';
 import { compressImage, loadReceipt, saveReceipt } from '../storage/receipts';
-import { useT } from './common';
+import { FileButton, useT } from './common';
 
 /** Foto dello scontrino di un movimento. */
 export function ReceiptField({ ledger, id, keepLocal, onChange, onBusy }: {
@@ -46,9 +46,9 @@ export function ReceiptField({ ledger, id, keepLocal, onChange, onBusy }: {
     <div className="field">
       <span className="field-label">{t('rx.label')}</span>
       <div className="row wrap">
-        {id && <button type="button" className="chip" onClick={() => void show()}>{url ? t('rx.hide') : t('rx.show')}</button>}
-        {id && <button type="button" className="chip" onClick={() => { onChange(undefined); setUrl(null); }}>{t('rx.remove')}</button>}
-        <input type="file" accept="image/*" aria-label={t('rx.add')} disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
+        {id && <button type="button" className="btn sm" onClick={() => void show()}>{url ? t('rx.hide') : t('rx.show')}</button>}
+        {id && <button type="button" className="btn sm" onClick={() => { onChange(undefined); setUrl(null); }}>{t('rx.remove')}</button>}
+        {!id && <FileButton label={t('rx.add')} accept="image/*" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />}
       </div>
       {busy && <p className="muted small" role="status">{t('rx.busy')}</p>}
       {error && <p className="error" role="alert">{error}</p>}

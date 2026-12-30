@@ -20,7 +20,7 @@ export function budgetName(ledger: Ledger, categoryId: string | null, t: TFn): s
 function BudgetLabel({ ledger, categoryId }: { ledger: Ledger; categoryId: string | null }) {
   const t = useT(ledger);
   return (
-    <span className="withicon">
+    <span className="withicon bname">
       {categoryId === null ? <Icon name="receipt-euro" size={16} /> : <CategoryIcon category={ledger.category(categoryId)} size={16} />}{' '}
       {categoryId === null ? t('bu.total') : categoryName(t, ledger.category(categoryId))}
     </span>
@@ -96,9 +96,9 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
         statuses.map((s) => (
           <div className="card" key={s.budget.id}>
             <BudgetBar ledger={ledger} s={s} />
-            <div className="row" style={{ marginTop: 8 }}>
+            <div className="row budgetbtns">
               <button
-                className="btn"
+                className="btn sm"
                 onClick={() => {
                   setTarget(s.budget.categoryId ?? '__total');
                   setAmount(centsToInput(s.budget.amountCents));
@@ -107,7 +107,7 @@ export function BudgetScreen({ ledger, month, onMonth }: { ledger: Ledger; month
               >
                 {t('common.edit')}
               </button>
-              <button className="btn danger" onClick={() => ledger.removeBudget(s.budget.categoryId)}>{t('common.remove')}</button>
+              <button className="btn sm danger" onClick={() => ledger.removeBudget(s.budget.categoryId)}>{t('common.remove')}</button>
             </div>
           </div>
         ))

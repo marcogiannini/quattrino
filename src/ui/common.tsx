@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { addMonths, monthLabel, monthName, todayISO } from '../core/dates';
 import type { Ledger } from '../core/ledger';
 import { formatCents } from '../core/money';
@@ -11,7 +11,7 @@ export const useT = (ledger: Ledger): TFn => translator(langOf(ledger.settings.l
 
 /** Importo diviso in parte grande (intero, con eventuale simbolo iniziale) e parte piccola (decimali e simbolo finale). */
 export function moneyParts(ledger: Ledger, cents: number): { main: string; rest: string } {
-  const parts = new Intl.NumberFormat(ledger.settings.locale, { style: 'currency', currency: ledger.settings.currency }).formatToParts(cents / 100);
+  const parts = new Intl.NumberFormat(ledger.settings.locale, { style: 'currency', currency: ledger.settings.currency, useGrouping: 'always' as unknown as boolean }).formatToParts(cents / 100);
   let main = '';
   let rest = '';
   let seenInteger = false;
@@ -34,7 +34,7 @@ export function MonthNav({ month, onChange, locale }: { month: string; onChange:
   return (
     <div className="monthnav">
       <button className="iconbtn" aria-label={t('common.prevMonth')} onClick={() => onChange(addMonths(month, -1))}><Icon name="chevron-left" size={20} /></button>
-      <button className="pick" aria-haspopup="dialog" onClick={() => setPicking(true)}><strong>{monthLabel(month, locale)}</strong></button>
+      <button className="pick" aria-haspopup="dialog" onClick={() => setPicking(true)}><strong>{monthLabel(month, locale)}</strong><span className="caret" aria-hidden="true">▾</span></button>
       <button className="iconbtn" aria-label={t('common.nextMonth')} onClick={() => onChange(addMonths(month, 1))}><Icon name="chevron-right" size={20} /></button>
       {picking && <MonthPicker month={month} locale={locale} onClose={() => setPicking(false)} onPick={(m) => { onChange(m); setPicking(false); }} />}
     </div>
@@ -96,3 +96,27 @@ export const errorText = (e: unknown, ledger: Ledger): string =>
 
 export { categoryName };
 export { CategoryIcon, Icon, categoryLabel } from './icons';
+
+/** Sceglie file con un pulsante come gli altri, invece del campo del browser. Il campo vero resta, nascosto, per tastiera e lettori di schermo. */
+export const FileButton = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label: string; showName?: boolean }>(function FileButton({ label, showName, onChange, disabled, ...rest }, ref) {
+  const [names, setNames] = useState('');
+  return (
+    <div className="filepick">
+      <label className={`btn${disabled ? ' off' : ''}`}>
+        {label}
+        <input
+          {...rest}
+          ref={ref}
+          type="file"
+          className="sr-only"
+          disabled={disabled}
+          onChange={(e) => {
+            setNames([...(e.target.files ?? [])].map((f) => f.name).join(', '));
+            onChange?.(e);
+          }}
+        />
+      </label>
+      {showName && names && <span className="muted small">{names}</span>}
+    </div>
+  );
+});
