@@ -8,6 +8,24 @@ export type Net = (data: Float32Array, dims: number[]) => Promise<Out>;
 export interface Model { det: Net; rec: Net; chars: readonly string[] }
 export interface Timing { detect: number; read: number; boxes: number; passes: number }
 
+/**
+ * Quanto manca, da 0 a 1. Non si sa in anticipo se servirà un secondo passaggio: ogni fase occupa una parte
+ * di ciò che resta, così la barra non torna mai indietro.
+ */
+export class Progress {
+  private at = 0;
+  constructor(private readonly report: (done: number) => void = () => undefined) {}
+  /** Apre una fase che occupa `share` di ciò che resta; la funzione restituita ne segna l'avanzamento, da 0 a 1. */
+  phase(share: number): (part: number) => void {
+    const from = this.at;
+    const size = (1 - from) * share;
+    return (part) => {
+      this.at = Math.max(this.at, from + size * Math.min(1, part));
+      this.report(this.at);
+    };
+  }
+}
+
 /** Rettangolo inclinato: centro, asse lungo la scritta (ux, uy), larghezza e altezza. */
 interface Box { cx: number; cy: number; ux: number; uy: number; w: number; h: number }
 type Point = readonly [number, number];
@@ -210,24 +228,31 @@ async function readBox(m: Model, img: Img, b: Box): Promise<string> {
   return count > 0 && sum / count >= 0.5 ? s : '';
 }
 
-async function attempt(m: Model, img: Img, found: readonly Box[], today: string, time: Timing): Promise<Receipt> {
+async function attempt(m: Model, img: Img, found: readonly Box[], today: string, time: Timing, progress: Progress): Promise<Receipt> {
   const t0 = performance.now();
   time.passes++;
   time.boxes = found.length;
   const words: Word[] = [];
+  const step = progress.phase(0.85);
+  // Una scritta lunga costa più di una corta.
+  const total = found.reduce((n, b) => n + b.w / b.h, 0);
+  let done = 0;
   for (const b of found) {
     const t = await readBox(m, img, b);
     const [rx, ry] = reach(b);
     if (t.trim()) words.push({ t, x0: b.cx - rx, y0: b.cy - ry, x1: b.cx + rx, y1: b.cy + ry });
+    step((done += b.w / b.h) / total);
   }
   time.read += performance.now() - t0;
   return parseReceipt(words, today);
 }
 
-async function receipt(m: Model, photo: Img, side: number, today: string, time: Timing): Promise<Receipt | null> {
+async function receipt(m: Model, photo: Img, side: number, today: string, time: Timing, progress: Progress): Promise<Receipt | null> {
   const t0 = performance.now();
+  const searched = progress.phase(0.25);
   const found = await detect(m, photo, side);
   time.detect += performance.now() - t0;
+  searched(1);
   if (!found.length) return null;
   // Scritte quasi tutte più alte che larghe: lo scontrino è di traverso, inutile leggerle così.
   const long = found.filter((b) => Math.max(b.w, b.h) > 2 * Math.min(b.w, b.h));
@@ -242,7 +267,7 @@ async function receipt(m: Model, photo: Img, side: number, today: string, time: 
       at = at.map((b) => ({ cx: height - 1 - b.cy, cy: b.cx, ux: b.ux, uy: b.uy, w: b.h, h: b.w }));
       [w, h] = [h, w];
     }
-    const r = await attempt(m, rotated(photo, turns), at, today, time);
+    const r = await attempt(m, rotated(photo, turns), at, today, time, progress);
     if (!best || r.score > best.score) best = r;
     if (r.score >= 4) break;
   }
@@ -250,11 +275,11 @@ async function receipt(m: Model, photo: Img, side: number, today: string, time: 
 }
 
 /** Prima una ricerca veloce; se il totale non è sicuro, una più fine. */
-export async function readReceipt(m: Model, photo: Img, today: string, time: Timing = { detect: 0, read: 0, boxes: 0, passes: 0 }): Promise<Receipt | null> {
-  const quick = await receipt(m, photo, 1280, today, time);
+export async function readReceipt(m: Model, photo: Img, today: string, time: Timing = { detect: 0, read: 0, boxes: 0, passes: 0 }, progress: Progress = new Progress()): Promise<Receipt | null> {
+  const quick = await receipt(m, photo, 1280, today, time, progress);
   if ((quick && isComplete(quick)) || Math.max(photo.w, photo.h) <= 1400) return quick;
   // Con poca memoria la ricerca fine può non riuscire: resta il risultato della prima.
-  const fine = await receipt(m, photo, 2000, today, time).catch(() => null);
+  const fine = await receipt(m, photo, 2000, today, time, progress).catch(() => null);
   if (!fine) return quick;
   return !quick || fine.sure || fine.score > quick.score ? fine : quick;
 }

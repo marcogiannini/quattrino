@@ -30,6 +30,16 @@ function useModel(): [boolean | null, (ready: boolean) => void] {
 /** Su telefoni e tablet si può scattare; su un computer si sceglie un file. */
 const canShoot = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 
+/** Avanzamento da 0 a 1: la luce che scorre dice che si sta lavorando anche quando la barra è ferma. */
+function Bar({ done, label }: { done: number; label: string }) {
+  const pct = Math.floor(done * 100);
+  return (
+    <div className="track working" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <div className="fill" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
 /**
  * Il pulsante "Leggi scontrino" di un nuovo movimento: la prima volta propone di scaricare il modello,
  * poi fa scattare o scegliere una foto, la allega (dove il server può conservarla) e la legge.
@@ -46,7 +56,7 @@ export function ScanField({ ledger, keepLocal, onStart, onPhoto, onBusy, onResul
   const [ready, setReady] = useModel();
   const [open, setOpen] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<number | null>(null);
   const [error, setError] = useState('');
   const abort = useRef<AbortController | null>(null);
   const shoot = useRef<HTMLInputElement>(null);
@@ -82,7 +92,7 @@ export function ScanField({ ledger, keepLocal, onStart, onPhoto, onBusy, onResul
     const stop = (abort.current = new AbortController());
     setError('');
     setOpen(false);
-    setReading(true);
+    setReading(0);
     onStart();
     try {
       if (onPhoto) {
@@ -92,21 +102,22 @@ export function ScanField({ ledger, keepLocal, onStart, onPhoto, onBusy, onResul
         onBusy(false);
         if (id && !stop.signal.aborted) onPhoto(id);
       }
-      const r = await scanPhoto(file, todayISO(), stop.signal);
+      const r = await scanPhoto(file, todayISO(), stop.signal, (n) => !stop.signal.aborted && setReading(n));
       if (stop.signal.aborted) return;
       if (r) onResult(r);
       else setError(t('sc.fail'));
     } catch {
       if (!stop.signal.aborted) setError(t('sc.fail'));
     } finally {
-      setReading(false);
+      setReading(null);
     }
   };
 
-  if (reading) {
+  if (reading !== null) {
     return (
-      <div className="field scan" role="status">
-        <p className="muted">{t('sc.busy')}</p>
+      <div className="field scan">
+        <p className="muted" role="status">{t('sc.busy')}</p>
+        <Bar done={reading} label={t('sc.busy')} />
         <button type="button" className="btn sm" onClick={() => abort.current?.abort()}>{t('sc.stop')}</button>
       </div>
     );
@@ -119,6 +130,7 @@ export function ScanField({ ledger, keepLocal, onStart, onPhoto, onBusy, onResul
       ) : progress !== null ? (
         <>
           <p className="muted" role="status">{t('sc.loading', { n: Math.floor(progress * 100) })}</p>
+          <Bar done={progress} label={t('sc.model')} />
           <button type="button" className="btn sm" onClick={() => abort.current?.abort()}>{t('common.cancel')}</button>
         </>
       ) : ready === false ? (

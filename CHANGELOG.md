@@ -2,6 +2,16 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.15.0] — 2027-01-01
+
+### Aggiunto
+
+- «Leggi scontrino»: una barra di avanzamento durante la lettura della foto e durante il download del modello.
+
+### Compatibilità
+
+- Il formato dei dati non cambia.
+
 ## [1.14.0] — 2026-12-30
 
 ### Aggiunto
