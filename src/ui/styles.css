@@ -403,6 +403,13 @@ select option { background: var(--surface); color: var(--text); }
 .scan p, .scanned p { margin: 0; }
 .scan .ask, .scanned p:not(.muted):not(.error) { color: var(--text); }
 .scan { gap: 8px; }
+.scan .track { position: relative; margin: 2px 0 4px; }
+.scan .fill { background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .scan .fill { transition: width .25s linear; }
+  .working::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent); animation: working 1.6s linear infinite; }
+  @keyframes working { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+}
 .tutorial .icon { color: var(--accent); margin: 24px 0 8px; }
 .tutorial h2 { font-size: 2rem; }
 h1 { margin-bottom: 14px; }

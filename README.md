@@ -4,7 +4,7 @@
 
 App per le spese personali. Funziona nel browser (installabile sulla schermata Home) e si può ospitare gratis su Cloudflare Pages, con accesso tramite email e password e gli stessi dati su ogni telefono e computer.
 
-Versione attuale: **1.14.0** · [Novità](CHANGELOG.md)
+Versione attuale: **1.15.0** · [Novità](CHANGELOG.md)
 
 L'obiettivo è gestire le spese su più dispositivi senza configurare nulla: si accede e si trovano i propri dati.
 

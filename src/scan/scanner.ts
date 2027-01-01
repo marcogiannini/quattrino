@@ -32,8 +32,8 @@ export async function keepEngine(): Promise<void> {
   }
 }
 
-/** Nullo se nella foto non c'è nessuna scritta. */
-export async function scanPhoto(file: Blob, today: string, signal: AbortSignal): Promise<Receipt | null> {
+/** Nullo se nella foto non c'è nessuna scritta; `onProgress` riceve un valore da 0 a 1. */
+export async function scanPhoto(file: Blob, today: string, signal: AbortSignal, onProgress: (done: number) => void): Promise<Receipt | null> {
   const img = await pixels(file);
   signal.throwIfAborted();
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -41,7 +41,8 @@ export async function scanPhoto(file: Blob, today: string, signal: AbortSignal):
     return await new Promise<Receipt | null>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true });
       worker.onerror = () => reject(new Error('scan-worker'));
-      worker.onmessage = (e: MessageEvent<{ receipt?: Receipt | null; time?: Timing; error?: string }>) => {
+      worker.onmessage = (e: MessageEvent<{ receipt?: Receipt | null; time?: Timing; error?: string; done?: number }>) => {
+        if (e.data.done !== undefined) return onProgress(e.data.done);
         if (e.data.error) return reject(new Error(e.data.error));
         const t = e.data.time!;
         console.info(`Scontrino: ricerca ${(t.detect / 1000).toFixed(1)} s, lettura ${(t.read / 1000).toFixed(1)} s, ${t.boxes} scritte, ${t.passes} passaggi`);

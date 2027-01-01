@@ -3,7 +3,7 @@ import * as ort from 'onnxruntime-web/wasm';
 import wasm from '../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url';
 import loader from '../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url';
 import { modelFiles } from './model';
-import { readReceipt, type Img, type Net, type Timing } from './ocr';
+import { Progress, readReceipt, type Img, type Net, type Timing } from './ocr';
 
 ort.env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href, mjs: new URL(loader, self.location.href).href };
 // Più processi insieme richiederebbero l'isolamento del sito, che impedirebbe l'accesso con Google.
@@ -63,13 +63,16 @@ self.onmessage = async (e: MessageEvent<{ img: Img; today: string } | { keep: tr
       self.postMessage({});
       return;
     }
+    const progress = new Progress((done) => self.postMessage({ done }));
+    const loaded = progress.phase(0.1);
     const [det, rec] = await modelFiles();
     const chars = alphabet(rec);
     // Senza riserva di memoria: ciò che serve per una scritta si libera subito.
     const options: ort.InferenceSession.SessionOptions = { executionProviders: ['wasm'], enableCpuMemArena: false, enableMemPattern: false };
     const model = { det: net(await ort.InferenceSession.create(det, options)), rec: net(await ort.InferenceSession.create(rec, options)), chars };
+    loaded(1);
     const time: Timing = { detect: 0, read: 0, boxes: 0, passes: 0 };
-    self.postMessage({ receipt: await readReceipt(model, e.data.img, e.data.today, time), time });
+    self.postMessage({ receipt: await readReceipt(model, e.data.img, e.data.today, time, progress), time });
   } catch (err) {
     self.postMessage({ error: String(err) });
   }
