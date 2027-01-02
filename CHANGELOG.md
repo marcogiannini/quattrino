@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [1.15.1] — 2027-01-02
+
+### Corretto
+
+- «Leggi scontrino»: il nome del negozio non viene più preso dalle scritte di fianco allo scontrino, per esempio i tasti di una tastiera.
+
 ## [1.15.0] — 2027-01-01
 
 ### Aggiunto
