@@ -111,6 +111,21 @@ function readDate(l: string, today: string): string | null {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso && iso <= today && iso > '2015' ? iso : null;
 }
 
+/**
+ * Le righe d'intestazione, senza le scritte che stanno di fianco allo scontrino (tastiera, fogli, confezioni):
+ * si tiene solo ciò che è in colonna con "Documento commerciale", più mezza larghezza per lato.
+ */
+function header(words: readonly Word[]): string[] {
+  const isTitle = (l: string) => like(l, 'DOCUMENTO COMMERCIALE', 0.35) || like(l, 'DI VENDITA O PRESTAZIONE', 0.35);
+  const titles = words.filter((w) => isTitle(w.t));
+  const x0 = Math.min(...titles.map((w) => w.x0));
+  const x1 = Math.max(...titles.map((w) => w.x1));
+  const margin = (x1 - x0) / 2;
+  const t = rows(titles.length ? words.filter((w) => w.x1 > x0 - margin && w.x0 < x1 + margin) : words);
+  const end = t.findIndex((l) => isTitle(l) || like(l, 'DESCRIZIONE', 0.25));
+  return t.slice(0, Math.max(0, end));
+}
+
 const isShop = (l: string): boolean => norm(l).replace(/[^A-Z]/g, '').length >= 4 && !NOT_SHOP.test(l);
 
 export function parseReceipt(words: readonly Word[], today: string): Receipt {
@@ -148,8 +163,7 @@ export function parseReceipt(words: readonly Word[], today: string): Receipt {
     const shop = t.slice(n.findIndex((l) => l.startsWith('ACQUISTO')) + 1).find(isShop) ?? null;
     return { total: found.length === 1 ? found[0]! : null, sure: false, candidates: found, date, pay: 'card', shop, score: 8, slip: true, refused };
   }
-  const ends = [find('DOCUMENTO COMMERCIALE', 0.35), find('DI VENDITA O PRESTAZIONE', 0.35), find('DESCRIZIONE')].filter((i) => i > 0);
-  const shop = t.slice(0, ends.length ? Math.min(...ends) : 0).find(isShop) ?? null;
+  const shop = header(words).find(isShop) ?? null;
   const keys = ['TOTALE COMPLESSIVO', 'IMPORTO PAGATO', 'DOCUMENTO COMMERCIALE', 'DI CUI IVA', 'DESCRIZIONE'].filter((k) => find(k) >= 0).length;
   const score = keys * 2 + (sure ? 5 : 0) + (date ? 2 : 0) + (pay ? 1 : 0) + (doc >= 0 && iTot > doc ? 6 : 0);
   return { total: winner(votes), sure, candidates: distinct(votes), date, pay, shop, score, slip: false, refused: false };

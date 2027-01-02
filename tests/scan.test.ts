@@ -23,4 +23,9 @@ describe('lettura degli scontrini', () => {
     expect(isComplete(r)).toBe(true);
     expect(read(...slip, 'TRANSAZIONE NEGATA')).toMatchObject({ total: null, refused: true });
   });
+  it('il negozio non si prende dalle scritte di fianco allo scontrino', () => {
+    const w = (t: string, x0: number, x1: number, y: number) => ({ t, x0, x1, y0: y, y1: y + 14 });
+    const r = parseReceipt([w('Delete', 320, 370, 10), w('Home', 355, 400, 100), w('NEGOZIO ESEMPIO SRL', 640, 895, 104), w('VIA INVENTATA 1', 665, 868, 130), w('DOCUMENTO COMMERCIALE', 685, 868, 160), w('Enter', 200, 260, 190)], '2026-12-29');
+    expect(r.shop).toBe('NEGOZIO ESEMPIO SRL');
+  });
 });
